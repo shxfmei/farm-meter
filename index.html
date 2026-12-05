@@ -610,6 +610,12 @@
       box-shadow: 0 0 14px rgba(239, 68, 68, 0.3), 0 4px 12px rgba(0, 0, 0, 0.45);
     }
 
+    .walk-save-icon {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1.8px solid rgba(251, 191, 36, 0.85);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
     .btn-next-crystal:active {
       transform: scale(0.94);
       box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3),
@@ -943,7 +949,7 @@
   <!-- 底部操作栏 (下方正中间显示 添加点，十字图标) -->
   <div class="bottom-panel">
     <!-- 地图打点模式按钮组 -->
-    <div class="action-row action-row-center" id="mapControls">
+    <div class="action-row action-row-center" id="mapControls" style="gap: 32px;">
       <!-- 极简无按钮底色的“倒水滴”定位图标添加点 -->
       <div class="pin-drop-btn" id="btnAddPointPin" onclick="addPointFromCrosshair()">
         <div class="pin-drop-icon-wrap">
@@ -967,11 +973,17 @@
         <span class="pin-drop-label">添加点</span>
       </div>
 
-      <!-- 高颜值流光水晶胶囊：存为地块·测下一块 -->
-      <button class="btn-next-crystal" id="btnNextPlot" style="display: none;" onclick="saveCurrentPlotAndNext()">
-        <span class="next-crystal-icon">✨</span>
-        <span>存为地块·测下一块</span>
-      </button>
+      <!-- 存地块 (打点达到3个及以上时出现) -->
+      <div class="pin-drop-btn" id="btnNextPlot" style="display: none;" onclick="saveCurrentPlotAndNext()">
+        <div class="walk-icon-circle walk-save-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+        </div>
+        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(245,158,11,0.85); color: #fbbf24;">存地块</span>
+      </div>
     </div>
 
     <!-- 走圈测量模式按钮组 (上图标下文字，轻盈通透) -->
@@ -1007,11 +1019,17 @@
         <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(239,68,68,0.85); color: #f87171;">取消</span>
       </div>
 
-      <!-- 存为地块·测下一块 (测完一块后出现) -->
-      <button class="btn-next-crystal" id="btnNextPlotWalk" style="display: none;" onclick="saveCurrentPlotAndNext()">
-        <span class="next-crystal-icon">✨</span>
-        <span>存为地块·测下一块</span>
-      </button>
+      <!-- 存地块 (走圈测完一块后出现) -->
+      <div class="pin-drop-btn" id="btnNextPlotWalk" style="display: none;" onclick="saveCurrentPlotAndNext()">
+        <div class="walk-icon-circle walk-save-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+        </div>
+        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(245,158,11,0.85); color: #fbbf24;">存地块</span>
+      </div>
     </div>
 
     <!-- 地块修改/微调模式按钮组 (图标+精简文字，轻巧不挡视野) -->
