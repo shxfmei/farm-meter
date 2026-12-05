@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>田亩测量 - 卫星地图打点与GPS走圈测亩</title>
+  <link rel="stylesheet" href="lib/leaflet.css">
+  <style>
+    :root {
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --accent: #f59e0b;
+      --danger: #ef4444;
+      --bg: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.92);
+      --card-border: #334155;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 顶部结果看板悬浮窗 */
+    .top-panel {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 1000;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    /* 搜索栏样式 */
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      position: relative;
+    }
+
+    .search-input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      color: #f8fafc;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: #10b981;
+    }
+
+    .search-btn {
+      background: #334155;
+      color: #34d399;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .search-results {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      margin-top: 4px;
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 1001;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    }
+
+    .search-item {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 12px;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .search-item:last-child {
+      border-bottom: none;
+    }
+
+    .search-item:active, .search-item:hover {
+      background: #334155;
+      color: #34d399;
+    }
+
+    .search-item-sub {
+      font-size: 10px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .brand-title-text {
+      font-size: 15px;
+      font-weight: 800;
+      color: #34d399;
+      white-space: nowrap;
+      letter-spacing: 0.5px;
+    }
+
+    .header-mode-switch {
+      display: inline-flex;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-pill-mini {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      white-space: nowrap;
+    }
+
+    .mode-pill-mini.active {
+      background: #10b981;
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 1px 4px rgba(16, 185, 129, 0.4);
+    }
+
+    .gps-status {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      background: #334155;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .gps-status.active {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid #10b981;
+    }
+
+    .gps-status.warn {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      border: 1px solid #f59e0b;
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .plots-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      background: #334155;
+      color: #38bdf8;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-left: 6px;
+      cursor: pointer;
+    }
+
+    .btn-next-plot {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: white;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+    }
+
+    .plot-marker-label {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #38bdf8;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    /* 拐角点可拖拽手柄样式 */
+    .drag-vertex-handle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .vertex-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #10b981;
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease;
+    }
+
+    .drag-vertex-handle:active .vertex-dot {
+      transform: scale(1.5);
+      background: #38bdf8;
+      border-color: #ffffff;
+    }
+
+    .area-box {
+      display: flex;
+      align-items: baseline;
+    }
+
+    .area-number {
+      font-size: 34px;
+      font-weight: 800;
+      color: #34d399;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .area-unit {
+      font-size: 16px;
+      color: #a7f3d0;
+      margin-left: 4px;
+      font-weight: 700;
+    }
+
+    .area-detail {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .sub-stats {
+      text-align: right;
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.4;
+    }
+
+    .sub-stats strong {
+      color: var(--text-main);
+      font-size: 13px;
+    }
+
+    /* 地图容器 */
+    #map {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* 屏幕中央的精准十字准星 */
+    .crosshair-wrapper {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 40px;
+      height: 40px;
+      margin-left: -20px;
+      margin-top: -20px;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .crosshair-line-h {
+      position: absolute;
+      top: 19px;
+      left: 0;
+      width: 40px;
+      height: 2px;
+      background: #ff3b30;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .crosshair-line-v {
+      position: absolute;
+      top: 0;
+      left: 19px;
+      width: 2px;
+      height: 40px;
+      background: #ff3b30;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .crosshair-dot {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #ff3b30;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    }
+
+    /* 悬浮工具栏 (左侧：保存、撤销、清空；右侧：定位、图层) */
+    .map-controls-left {
+      position: absolute;
+      left: 14px;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      z-index: 2500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .map-controls-right {
+      position: absolute;
+      right: 14px;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      z-index: 2500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .map-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .map-btn-sm {
+      width: 42px;
+      height: 42px;
+      font-size: 18px;
+    }
+
+    .map-btn-accent {
+      border-color: rgba(245, 158, 11, 0.6);
+      background: rgba(245, 158, 11, 0.25);
+      color: #fbbf24;
+    }
+
+    .map-btn:active {
+      transform: scale(0.90);
+    }
+
+    /* 底部操作面板 (独立居中，不占两侧，绝不遮挡左侧与右侧按钮) */
+    .bottom-panel {
+      position: absolute;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: auto;
+      max-width: calc(100% - 130px);
+    }
+
+    .action-row-center {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    /* 极简无按钮底色的“倒水滴”添加点 (纯净不挡视野，有图标有文字) */
+    .pin-drop-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      background: transparent;
+      border: none;
+      padding: 2px 14px;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .pin-drop-icon-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+    }
+
+    .pin-drop-svg {
+      display: block;
+      overflow: visible;
+    }
+
+    .pin-drop-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 1px;
+      margin-top: 2px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95),
+                   0 0 8px rgba(0, 0, 0, 0.8),
+                   0 0 14px rgba(239, 68, 68, 0.85);
+      white-space: nowrap;
+    }
+
+    /* 手指点触反馈：如水滴下压下钉，轻微回弹 */
+    .pin-drop-btn:active {
+      transform: translateY(3px) scale(0.92);
+    }
+
+    /* 高颜值流光水晶胶囊：存为地块·测下一块 */
+    .btn-next-crystal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 26px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 50%, #4338ca 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
+                  0 8px 22px rgba(37, 99, 235, 0.5),
+                  0 2px 6px rgba(0, 0, 0, 0.35);
+      animation: crystalPop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition: all 0.15s ease;
+    }
+
+    /* 微调修改模式极简图标按钮 (无厚重大底色，图标+精简文字) */
+    .edit-icon-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: all 0.15s ease;
+    }
+
+    .edit-save-icon {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1.5px solid rgba(52, 211, 153, 0.75);
+    }
+
+    .edit-cancel-icon {
+      background: rgba(148, 163, 184, 0.2);
+      border: 1.5px solid rgba(148, 163, 184, 0.65);
+    }
+
+    .btn-next-crystal:active {
+      transform: scale(0.94);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3),
+                  0 4px 10px rgba(37, 99, 235, 0.4);
+    }
+
+    .next-crystal-icon {
+      font-size: 14px;
+      display: inline-block;
+      animation: sparkleRotate 3s infinite ease-in-out;
+    }
+
+    @keyframes crystalPop {
+      from { opacity: 0; transform: scale(0.85) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes sparkleRotate {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.18) rotate(15deg); }
+    }
+
+    /* 主按键行 */
+    .action-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-main {
+      flex: 2;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-danger {
+      flex: 2;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-sub {
+      flex: 1;
+      background: #334155;
+      color: var(--text-main);
+      border: 1px solid #475569;
+    }
+
+    .btn-accent {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: white;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+    }
+
+    /* 结果图片展示弹窗 */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(8px);
+      z-index: 3000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 18px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+
+    /* 导出选项卡片样式 */
+    .export-option-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .export-option-card:active {
+      background: #1e293b;
+      border-color: #10b981;
+      transform: scale(0.98);
+    }
+    .export-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .export-info {
+      flex: 1;
+    }
+    .export-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 3px;
+    }
+    .export-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+    .export-arrow {
+      font-size: 18px;
+      color: #64748b;
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: #34d399;
+    }
+
+    .modal-close {
+      font-size: 22px;
+      color: #94a3b8;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 4px;
+    }
+
+    .modal-body {
+      padding: 14px 18px;
+      overflow-y: auto;
+      text-align: center;
+    }
+
+    .modal-body img {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+      display: block;
+    }
+
+    .modal-tip {
+      font-size: 12px;
+      color: #fbbf24;
+      margin-top: 10px;
+      line-height: 1.4;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      padding: 8px 12px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid #334155;
+      display: flex;
+      gap: 10px;
+    }
+
+    /* 弹窗通知 (移到顶部看板下方，绝不遮挡中央十字准星) */
+    #toast {
+      position: fixed;
+      top: 165px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #10b981;
+      color: #34d399;
+      padding: 7px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 2000;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部统计看板 -->
+  <div class="top-panel">
+    <div class="panel-header">
+      <div class="brand-title-wrap">
+        <span class="brand-title-text">🌾 田亩测量</span>
+        <div class="header-mode-switch">
+          <button class="mode-pill-mini active" id="pillMap" onclick="switchMode('map')">📍 打点测</button>
+          <button class="mode-pill-mini" id="pillWalk" onclick="switchMode('walk')">👣 走一圈</button>
+        </div>
+      </div>
+      <div class="gps-status" id="gpsStatus">GPS 就绪中...</div>
+    </div>
+
+    <!-- 地点与经纬度搜索栏 -->
+    <div class="search-row">
+      <input type="text" class="search-input" id="searchInput" placeholder="🔍 搜村名/乡镇/县城 或 经纬度..." onkeydown="if(event.key==='Enter') searchLocation()">
+      <button class="search-btn" onclick="searchLocation()">搜索</button>
+      <div class="search-results" id="searchResults" style="display: none;"></div>
+    </div>
+    <div class="metric-row">
+      <div>
+        <div class="area-box">
+          <span class="area-number" id="areaMu">0.00</span>
+          <span class="area-unit">亩</span>
+          <span class="plots-badge" id="plotsBadge" onclick="togglePlotsModal()">
+            📋 <span id="plotTotalBadge">0</span> 块地
+          </span>
+        </div>
+        <div class="area-detail" id="areaDetail">约 0 亩 0 分 0 厘</div>
+      </div>
+      <div class="sub-stats">
+        <div>总面积: <strong id="areaSqm">0</strong> ㎡</div>
+        <div>总周长: <strong id="perimeter">0</strong> 米</div>
+        <div>当前顶点: <strong id="pointCount">0</strong> 个</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 地图容器 -->
+  <div id="map"></div>
+
+  <!-- 屏幕中央的精准十字准星 (用于地图打点，极简无遮挡) -->
+  <div id="crosshairGroup">
+    <div class="crosshair-wrapper">
+      <div class="crosshair-line-h"></div>
+      <div class="crosshair-line-v"></div>
+      <div class="crosshair-dot" id="crosshairDot"></div>
+    </div>
+  </div>
+
+  <!-- 左侧悬浮按钮 (只展示图标：保存、撤销、清空，小巧随着界面) -->
+  <div class="map-controls-left">
+    <button class="map-btn map-btn-sm map-btn-accent" id="btnSaveImg" title="保存与导出" onclick="toggleExportModal()">
+      💾
+    </button>
+    <button class="map-btn map-btn-sm" id="btnUndo" title="撤销上一点" onclick="undoLastPoint()">
+      ↩
+    </button>
+    <button class="map-btn map-btn-sm" id="btnClear" title="清空" onclick="clearAllPoints()">
+      🔄
+    </button>
+  </div>
+
+  <!-- 右侧辅助按钮 (定位、切换底图) -->
+  <div class="map-controls-right">
+    <button class="map-btn map-btn-sm" title="定位到当前位置" onclick="locateMe()">⌖</button>
+    <button class="map-btn map-btn-sm" title="切换卫星/街道底图" onclick="toggleMapLayer()">🛰️</button>
+  </div>
+
+  <!-- 底部操作栏 (下方正中间显示 添加点，十字图标) -->
+  <div class="bottom-panel">
+    <!-- 地图打点模式按钮组 -->
+    <div class="action-row action-row-center" id="mapControls">
+      <!-- 极简无按钮底色的“倒水滴”定位图标添加点 -->
+      <div class="pin-drop-btn" id="btnAddPointPin" onclick="addPointFromCrosshair()">
+        <div class="pin-drop-icon-wrap">
+          <svg class="pin-drop-svg" viewBox="0 0 28 34" width="28" height="34" fill="none">
+            <defs>
+              <linearGradient id="pinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#ff4d4f" />
+                <stop offset="100%" stop-color="#dc2626" />
+              </linearGradient>
+            </defs>
+            <!-- 经典红色倒水滴定位针 (上圆下尖) -->
+            <path d="M14 2C7.37 2 2 7.37 2 14c0 7.8 10.3 17.2 11.2 18a1.2 1.2 0 0 0 1.6 0C15.7 31.2 26 21.8 26 14 26 7.37 20.63 2 14 2z" 
+                  fill="url(#pinGrad)" 
+                  stroke="#ffffff" 
+                  stroke-width="1.8"/>
+            <!-- 内部白色空心同心圆 -->
+            <circle cx="14" cy="14" r="4.2" fill="#ffffff" />
+            <circle cx="14" cy="14" r="2.2" fill="#991b1b" />
+          </svg>
+        </div>
+        <span class="pin-drop-label">添加点</span>
+      </div>
+
+      <!-- 高颜值流光水晶胶囊：存为地块·测下一块 -->
+      <button class="btn-next-crystal" id="btnNextPlot" style="display: none;" onclick="saveCurrentPlotAndNext()">
+        <span class="next-crystal-icon">✨</span>
+        <span>存为地块·测下一块</span>
+      </button>
+    </div>
+
+    <!-- 走圈测量模式按钮组 -->
+    <div class="action-row action-row-center" id="walkControls" style="display: none;">
+      <button class="btn btn-main" style="border-radius: 28px; padding: 12px 24px;" id="btnWalkStart" onclick="startWalking()">
+        ▶ 开始走圈 (揣兜走)
+      </button>
+      <button class="btn btn-danger" style="display: none; border-radius: 28px; padding: 12px 24px;" id="btnWalkStop" onclick="stopWalking()">
+        ⏹ 走回起点·完成封圈
+      </button>
+      <button class="btn-next-crystal" id="btnNextPlotWalk" style="display: none;" onclick="saveCurrentPlotAndNext()">
+        <span class="next-crystal-icon">✨</span>
+        <span>存为地块·测下一块</span>
+      </button>
+    </div>
+
+    <!-- 地块修改/微调模式按钮组 (图标+精简文字，轻巧不挡视野) -->
+    <div class="action-row action-row-center" id="editPlotControls" style="display: none; gap: 28px;">
+      <div class="pin-drop-btn" onclick="finishEditingPlot()">
+        <div class="edit-icon-circle edit-save-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(16,185,129,0.85);">完成</span>
+      </div>
+
+      <div class="pin-drop-btn" onclick="cancelEditingPlot()">
+        <div class="edit-icon-circle edit-cancel-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+        </div>
+        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(148,163,184,0.85);">退出</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据保存与导出综合弹窗 -->
+  <div class="modal-overlay" id="exportModal" style="display: none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>💾 数据保存与导出中心 (<span id="exportPlotCount">0</span> 块田)</span>
+        <span class="modal-close" onclick="toggleExportModal()">✕</span>
+      </div>
+      <div class="modal-body" style="text-align: left; padding: 14px 18px;">
+        <div class="export-option-card" onclick="toggleExportModal(); generateReportImage();">
+          <div class="export-icon">📸</div>
+          <div class="export-info">
+            <div class="export-title">保存高清卫星航拍大图</div>
+            <div class="export-desc">带各田块边界与测绘看板长图，长按直接存入手机相册</div>
+          </div>
+          <div class="export-arrow">›</div>
+        </div>
+
+        <div class="export-option-card" onclick="exportCSV();">
+          <div class="export-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">📊</div>
+          <div class="export-info">
+            <div class="export-title">导出 Excel 账本 (.csv 表格)</div>
+            <div class="export-desc">包含每块田的名称、亩数、分厘、平米、周长及总计求和，WPS/微信即开</div>
+          </div>
+          <div class="export-arrow">›</div>
+        </div>
+
+        <div class="export-option-card" onclick="copyWeChatSummary();">
+          <div class="export-icon" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">📋</div>
+          <div class="export-info">
+            <div class="export-title">一键复制微信文字账单</div>
+            <div class="export-desc">排版工整的纯文字明细，点一下直接复制，粘贴发给长辈或农机手</div>
+          </div>
+          <div class="export-arrow">›</div>
+        </div>
+
+        <div class="export-option-card" onclick="exportKML();">
+          <div class="export-icon" style="background: rgba(168, 85, 247, 0.15); color: #c084fc;">🗺️</div>
+          <div class="export-info">
+            <div class="export-title">导出 KML 矢量地图航线</div>
+            <div class="export-desc">行业标准 GIS 边界格式，可直接导入两步路、奥维互动地图、Google Earth</div>
+          </div>
+          <div class="export-arrow">›</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sub" style="width: 100%;" onclick="toggleExportModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 地块列表与管理弹窗 -->
+  <div class="modal-overlay" id="plotsModal" style="display: none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>📋 已测量地块清单 (<span id="modalPlotCount">0</span> 块)</span>
+        <span class="modal-close" onclick="togglePlotsModal()">✕</span>
+      </div>
+      <div class="modal-body" id="plotsListBody" style="text-align: left; max-height: 50vh;">
+        <!-- 动态插入每块地 -->
+      </div>
+      <div class="modal-footer" style="flex-direction: column; gap: 8px;">
+        <button class="btn btn-accent" style="width: 100%;" onclick="togglePlotsModal(); toggleExportModal();">
+          💾 打开保存与导出中心 (长图/Excel/微信)
+        </button>
+        <button class="btn btn-sub" style="width: 100%;" onclick="togglePlotsModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 测量报告图片展示弹窗 -->
+  <div class="modal-overlay" id="imageModal" style="display: none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>🌾 地块测量结果报告单</span>
+        <span class="modal-close" onclick="closeImageModal()">✕</span>
+      </div>
+      <div class="modal-body">
+        <img id="resultImagePreview" src="" alt="地块测量报告图">
+        <div class="modal-tip">
+          💡 <strong>手机保存方法</strong>：长按上方图片，在弹出的菜单里选择 <strong>【存储图像 / 保存到相册】</strong>，或直接发送给微信好友！
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a id="btnDownloadImg" class="btn btn-main" style="text-decoration: none; flex: 2;" download="地块测亩报告.png">
+          📥 下载到相册
+        </a>
+        <button class="btn btn-sub" onclick="closeImageModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">提示信息</div>
+
+  <!-- 引入 Leaflet 地图核心与图片生成库 -->
+  <script src="lib/leaflet.js"></script>
+  <script src="lib/html2canvas.min.js"></script>
+  <script>
+    const EARTH_RADIUS = 6378137.0;
+    const SQM_PER_MU = 666.6666666667;
+
+    let map = null;
+    let satelliteLayer = null;
+    let streetLayer = null;
+    let isSatellite = true;
+
+    let currentMode = 'map'; // 'map' 或 'walk'
+    let isWalking = false;
+    let watchId = null;
+
+    let points = []; // 当前正在画的地块的点 [{lat, lng}]
+    let completedPlots = []; // 已锁存的地块列表 [{ id, name, points, color, areaSqM, areaMu, perimeter, polygonLayer, labelMarker }]
+    const PLOT_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#a855f7', '#ec4899', '#06b6d4', '#eab308'];
+    let plotsLayerGroup = null; // 存放已保存地块的图层
+
+    let polygonLayer = null;
+    let markersLayer = null;
+    let userMarker = null;
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    // 初始化地图
+    function initMap() {
+      // 默认中心点：北京天安门，稍后会被真实 GPS 纠正
+      map = L.map('map', {
+        zoomControl: false,
+        attributionControl: false,
+        maxZoom: 18
+      }).setView([31.2304, 121.4737], 17);
+
+      // ESRI 全球高清卫星航拍图 (锁定最高物理清晰度 18 级，绝不拉伸模糊，到 18 级自动封顶锁死)
+      satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        crossOrigin: true
+      }).addTo(map);
+
+      // 备用普通道路图
+      streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        crossOrigin: true
+      });
+
+      markersLayer = L.layerGroup().addTo(map);
+      plotsLayerGroup = L.layerGroup().addTo(map);
+
+      // 允许直接用手指点击地图任意地方添加点 (微调修改地块期间自动禁用，防止手指误触加点)
+      map.on('click', (e) => {
+        if (currentMode === 'map' && !editingPlot) {
+          addPoint(e.latlng.lat, e.latlng.lng);
+        }
+      });
+
+      // 初始化 GPS 定位
+      initGPS();
+
+      // 自动恢复上次测量的地块记录 (防手滑刷新)
+      loadPlotsFromStorage();
+    }
+
+    // 生成并保存测量报告图片 (自动缩小地图 + 绝对无错位矢量直绘 + 上下分体独立结构)
+    async function generateReportImage() {
+      const totalPlots = completedPlots.length + (points.length >= 3 ? 1 : 0);
+      if (totalPlots === 0) {
+        showToast('至少需要完整标记 1 块地才能生成图片');
+        return;
+      }
+
+      showToast('正在调整最佳视野并生成报告图...');
+
+      // 记录用户当前操作视角，生成图片后 100% 原样恢复
+      const userCenter = map.getCenter();
+      const userZoom = map.getZoom();
+
+      // 隐藏界面上的控制按钮与准星，保证截图干净
+      const crosshair = document.getElementById('crosshairGroup');
+      const bottomPanel = document.querySelector('.bottom-panel');
+      const leftControls = document.querySelector('.map-controls-left');
+      const rightControls = document.querySelector('.map-controls-right');
+      const topPanel = document.querySelector('.top-panel');
+      const toast = document.getElementById('toast');
+
+      if (crosshair) crosshair.style.display = 'none';
+      if (bottomPanel) bottomPanel.style.display = 'none';
+      if (leftControls) leftControls.style.display = 'none';
+      if (rightControls) rightControls.style.display = 'none';
+      if (topPanel) topPanel.style.display = 'none';
+      toast.classList.remove('show');
+
+      const overlayPane = document.querySelector('.leaflet-overlay-pane');
+      const markerPane = document.querySelector('.leaflet-marker-pane');
+
+      try {
+        const mapEl = document.getElementById('map');
+        const mapW = mapEl.offsetWidth;
+        const mapH = mapEl.offsetHeight;
+
+        // 1. 严格收集所有地块的每一个顶点坐标，确保 100% 纳入视野计算
+        const allCoords = [];
+        completedPlots.forEach(p => p.points.forEach(pt => allCoords.push([pt.lat, pt.lng])));
+        if (points.length >= 2) {
+          points.forEach(pt => allCoords.push([pt.lat, pt.lng]));
+        }
+
+        const allBounds = L.latLngBounds(allCoords);
+
+        if (allBounds.isValid()) {
+          // 科学计算安全视野边距：上下左右各预留 22%~25% 的全景缓冲空间
+          // 既能满足“自动缩小地图呈现周边道路田埂”，又能 100% 确保所有地块和点位完全处于画面黄金中心，绝不出界！
+          const padX = Math.round(Math.max(65, mapW * 0.20));
+          const padY = Math.round(Math.max(90, mapH * 0.25));
+
+          map.fitBounds(allBounds, {
+            padding: [padX, padY],
+            maxZoom: 18,
+            animate: false
+          });
+        }
+
+        // 2. 等待新缩放级别的高清卫星图瓦片加载完毕，确保底图清晰且位置绝对锁定
+        await new Promise(resolve => {
+          let done = false;
+          const timer = setTimeout(() => {
+            if (!done) { done = true; resolve(); }
+          }, 2000);
+
+          if (!satelliteLayer._loading) {
+            clearTimeout(timer);
+            setTimeout(resolve, 300);
+          } else {
+            satelliteLayer.once('load', () => {
+              if (!done) {
+                done = true;
+                clearTimeout(timer);
+                setTimeout(resolve, 250);
+              }
+            });
+          }
+        });
+
+        // 3. 核心防错位技术：暂时隐藏 Leaflet 的 SVG 和 DOM Marker 图层
+        // 避免 html2canvas 在解析 Leaflet 嵌套 translate3d 时产生偏移错位！
+        if (overlayPane) overlayPane.style.visibility = 'hidden';
+        if (markerPane) markerPane.style.visibility = 'hidden';
+
+        // 4. 只截取纯净的高清底图
+        const scale = window.devicePixelRatio || 1;
+        const mapCanvas = await html2canvas(mapEl, {
+          useCORS: true,
+          scale: scale,
+          logging: false
+        });
+
+        // 恢复页面图层可见性
+        if (overlayPane) overlayPane.style.visibility = '';
+        if (markerPane) markerPane.style.visibility = '';
+
+        // 5. 创建上下分体式合成大图：
+        // 【顶部】独立的数据指标看板
+        // 【下部】100% 完整的卫星实景地图 + Canvas 绝对像素级矢量直绘 (零偏移)
+        const finalCanvas = document.createElement('canvas');
+        const w = mapCanvas.width;
+        const h = mapCanvas.height;
+
+        // 顶部信息面板高度自适应计算
+        const headerH = Math.round(Math.min(h * 0.35, Math.max(170, w * 0.34)));
+        finalCanvas.width = w;
+        finalCanvas.height = h + headerH;
+        const ctx = finalCanvas.getContext('2d');
+
+        // (1) 绘制顶部信息看板背景 (深邃夜空黑蓝渐变)
+        const grad = ctx.createLinearGradient(0, 0, w, headerH);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, headerH);
+
+        // 顶部看板底部分割线 (亮翠绿色)
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(0, headerH - 3, w, 3);
+
+        // (2) 绘制下半部卫星底图 (从 headerH 位置开始，绝不遮挡任何一处田块)
+        ctx.drawImage(mapCanvas, 0, headerH);
+
+        // (3) 核心高保真直绘：使用 Leaflet 原生容器投影把经纬度直接投影到 Canvas 上，彻底杜绝错位！
+        completedPlots.forEach(plot => {
+          drawFieldOnCanvas(ctx, plot.points, plot.color, headerH, scale);
+
+          // 绘制地块名称与亩数标签
+          let sumLat = 0, sumLng = 0;
+          plot.points.forEach(p => { sumLat += p.lat; sumLng += p.lng; });
+          const centerPt = map.latLngToContainerPoint([sumLat / plot.points.length, sumLng / plot.points.length]);
+          drawPlotBadgeOnCanvas(ctx, centerPt.x * scale, headerH + centerPt.y * scale, plot.name, `${plot.areaMu.toFixed(2)}亩`, plot.color, scale);
+        });
+
+        if (points.length >= 3) {
+          const activeColor = PLOT_COLORS[completedPlots.length % PLOT_COLORS.length];
+          drawFieldOnCanvas(ctx, points, activeColor, headerH, scale);
+        }
+
+        // (4) 在顶部看板内绘制专业文字信息
+        const padX = Math.round(w * 0.05);
+        const areaMu = document.getElementById('areaMu').innerText;
+        const areaDetail = document.getElementById('areaDetail').innerText;
+        const areaSqm = document.getElementById('areaSqm').innerText;
+        const perimeter = document.getElementById('perimeter').innerText;
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+        // 标题
+        ctx.fillStyle = '#34d399';
+        ctx.font = `bold ${Math.round(headerH * 0.14)}px sans-serif`;
+        const titleText = totalPlots > 1 ? `🌾 农田多地块连片测亩报告 (${totalPlots}块田)` : '🌾 农田测亩结果报告单';
+        ctx.fillText(titleText, padX, headerH * 0.22);
+
+        // 测量时间
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = `${Math.round(headerH * 0.09)}px sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.fillText(dateStr, w - padX, headerH * 0.22);
+        ctx.textAlign = 'left';
+
+        // 核心大字：总亩数
+        ctx.fillStyle = '#34d399';
+        ctx.font = `bold ${Math.round(headerH * 0.35)}px sans-serif`;
+        ctx.fillText(areaMu, padX, headerH * 0.62);
+
+        const muMetrics = ctx.measureText(areaMu);
+        ctx.font = `bold ${Math.round(headerH * 0.15)}px sans-serif`;
+        ctx.fillStyle = '#a7f3d0';
+        ctx.fillText(totalPlots > 1 ? '亩 (总面积)' : '亩', padX + muMetrics.width + 6, headerH * 0.58);
+
+        // 细分描述 (几亩几分几厘)
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = `${Math.round(headerH * 0.10)}px sans-serif`;
+        ctx.fillText(areaDetail, padX, headerH * 0.82);
+
+        // 右侧指标表格或地块明细
+        const rightColX = padX + (w - padX * 2) * 0.52;
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = `${Math.round(headerH * 0.10)}px sans-serif`;
+
+        if (totalPlots === 1) {
+          ctx.fillText(`• 面积平米: ${areaSqm} ㎡`, rightColX, headerH * 0.44);
+          ctx.fillText(`• 地块周长: ${perimeter} 米`, rightColX, headerH * 0.63);
+          const pts = points.length || (completedPlots[0] && completedPlots[0].points.length) || 0;
+          ctx.fillText(`• 拐角点数: ${pts} 个拐角`, rightColX, headerH * 0.82);
+        } else {
+          ctx.fillText(`• 合计总平米: ${areaSqm} ㎡`, rightColX, headerH * 0.42);
+          ctx.fillText(`• 累计总周长: ${perimeter} 米`, rightColX, headerH * 0.60);
+
+          let plotDetails = completedPlots.slice(0, 3).map(p => `${p.name}: ${p.areaMu.toFixed(2)}亩`).join(' · ');
+          if (completedPlots.length > 3) plotDetails += '...';
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(`• 明细: ${plotDetails}`, rightColX, headerH * 0.78);
+        }
+
+        // 地图右下角半透明水印
+        const tagText = '🛰️ 卫星高清实景遥感测绘';
+        ctx.font = `${Math.round(11 * scale)}px sans-serif`;
+        const tagMetrics = ctx.measureText(tagText);
+        const tagW = tagMetrics.width + 16 * scale;
+        const tagH = 24 * scale;
+        const tagX = w - tagW - 14 * scale;
+        const tagY = h + headerH - tagH - 14 * scale;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+        roundRect(ctx, tagX, tagY, tagW, tagH, 6 * scale);
+        ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(tagText, tagX + 8 * scale, tagY + 16 * scale);
+
+        const dataUrl = finalCanvas.toDataURL('image/png');
+
+        // 显示弹窗并填入图片
+        document.getElementById('resultImagePreview').src = dataUrl;
+        const btnDl = document.getElementById('btnDownloadImg');
+        btnDl.href = dataUrl;
+        btnDl.download = `农田测亩报告_${totalPlots}块田_${areaMu}亩_${now.toISOString().slice(0,10)}.png`;
+        document.getElementById('imageModal').style.display = 'flex';
+
+      } catch (err) {
+        console.error(err);
+        showToast('生成报告图失败: ' + err.message);
+      } finally {
+        // 恢复用户在点击保存前的操作视角与缩放级别
+        map.setView(userCenter, userZoom, { animate: false });
+
+        // 恢复所有操作界面
+        if (crosshair) crosshair.style.display = currentMode === 'map' ? 'block' : 'none';
+        if (bottomPanel) bottomPanel.style.display = 'flex';
+        if (leftControls) leftControls.style.display = 'flex';
+        if (rightControls) rightControls.style.display = 'flex';
+        if (topPanel) topPanel.style.display = 'block';
+      }
+    }
+
+    // Canvas 原生高精度绘制田块边界与拐角点 (数学级精准对齐，绝不错位)
+    function drawFieldOnCanvas(ctx, pts, color, offsetY, scale) {
+      if (pts.length < 2) return;
+      const canvasPoints = pts.map(p => {
+        const cp = map.latLngToContainerPoint([p.lat, p.lng]);
+        return {
+          x: cp.x * scale,
+          y: offsetY + cp.y * scale
+        };
+      });
+
+      // 1. 半透明填充区域
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(canvasPoints[0].x, canvasPoints[0].y);
+      for (let i = 1; i < canvasPoints.length; i++) {
+        ctx.lineTo(canvasPoints[i].x, canvasPoints[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.35;
+      ctx.fill();
+      ctx.restore();
+
+      // 2. 鲜明轮廓线
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(canvasPoints[0].x, canvasPoints[0].y);
+      for (let i = 1; i < canvasPoints.length; i++) {
+        ctx.lineTo(canvasPoints[i].x, canvasPoints[i].y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3.5 * scale;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. 每一个角上的实心小白圈与圆环 (完全对齐田角)
+      ctx.save();
+      canvasPoints.forEach(pt => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5 * scale;
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // Canvas 原生绘制地块名称与面积胶囊标签
+    function drawPlotBadgeOnCanvas(ctx, x, y, title, subtitle, color, scale) {
+      ctx.save();
+      ctx.font = `bold ${Math.round(11 * scale)}px sans-serif`;
+      const tMetrics = ctx.measureText(title);
+      ctx.font = `bold ${Math.round(10 * scale)}px sans-serif`;
+      const sMetrics = ctx.measureText(subtitle);
+      const badgeW = Math.max(tMetrics.width, sMetrics.width) + 16 * scale;
+      const badgeH = 28 * scale;
+      const rx = x - badgeW / 2;
+      const ry = y - badgeH / 2;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      roundRect(ctx, rx, ry, badgeW, badgeH, 6 * scale);
+      ctx.fill();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5 * scale;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${Math.round(10 * scale)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(title, x, y - 2 * scale);
+
+      ctx.fillStyle = '#34d399';
+      ctx.font = `bold ${Math.round(9 * scale)}px sans-serif`;
+      ctx.fillText(subtitle, x, y + 10 * scale);
+      ctx.restore();
+    }
+
+    function closeImageModal() {
+      document.getElementById('imageModal').style.display = 'none';
+    }
+
+    // 圆角矩形辅助函数
+    function roundRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+    async function searchLocation() {
+      const input = document.getElementById('searchInput');
+      const resultsEl = document.getElementById('searchResults');
+      const query = input.value.trim();
+
+      if (!query) {
+        showToast('请输入要搜索的地点或村名');
+        return;
+      }
+
+      // 1. 检查是否直接输入了经纬度 (如 "31.23, 121.47" 或 "121.47, 31.23")
+      const coordMatch = query.match(/^([+-]?\d+(?:\.\d+)?)[,\s]+([+-]?\d+(?:\.\d+)?)$/);
+      if (coordMatch) {
+        let v1 = parseFloat(coordMatch[1]);
+        let v2 = parseFloat(coordMatch[2]);
+        // 纬度一般在 -90 ~ 90 之间，经度一般在 -180 ~ 180 之间
+        let lat = v1, lng = v2;
+        if (Math.abs(v1) > 90 && Math.abs(v2) <= 90) {
+          lng = v1; lat = v2;
+        }
+        map.flyTo([lat, lng], 18, { duration: 1.5 });
+        showToast(`已飞往经纬度: ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+        resultsEl.style.display = 'none';
+        return;
+      }
+
+      showToast('正在全球卫星库搜索中...');
+      try {
+        const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6`);
+        const data = await res.json();
+
+        if (!data.features || data.features.length === 0) {
+          showToast('未找到该地点，建议尝试加上上一级县名或市名');
+          resultsEl.style.display = 'none';
+          return;
+        }
+
+        resultsEl.innerHTML = '';
+        data.features.forEach(feat => {
+          const coords = feat.geometry.coordinates; // [lng, lat]
+          const props = feat.properties;
+          const name = props.name || query;
+          const details = [props.county, props.city, props.state, props.country].filter(Boolean).join(' · ');
+
+          const item = document.createElement('div');
+          item.className = 'search-item';
+          item.innerHTML = `<strong>${name}</strong><div class="search-item-sub">${details}</div>`;
+          item.onclick = () => {
+            map.flyTo([coords[1], coords[0]], 17.8, { duration: 1.5 });
+            resultsEl.style.display = 'none';
+            input.value = name;
+            showToast(`已飞往: ${name}`);
+          };
+          resultsEl.appendChild(item);
+        });
+
+        resultsEl.style.display = 'block';
+      } catch (err) {
+        showToast('搜索网络超时，请检查网络');
+      }
+    }
+
+    // 点击其他地方收起搜索候选框
+    document.addEventListener('click', (e) => {
+      const container = document.querySelector('.search-row');
+      if (container && !container.contains(e.target)) {
+        document.getElementById('searchResults').style.display = 'none';
+      }
+    });
+
+    // 切换图层
+    function toggleMapLayer() {
+      if (isSatellite) {
+        map.removeLayer(satelliteLayer);
+        streetLayer.addTo(map);
+        isSatellite = false;
+        showToast('已切换至街道道路图');
+      } else {
+        map.removeLayer(streetLayer);
+        satelliteLayer.addTo(map);
+        isSatellite = true;
+        showToast('已切换至高清卫星航拍图');
+      }
+    }
+
+    // 初始化 GPS 追踪
+    function initGPS() {
+      if (!('geolocation' in navigator)) {
+        document.getElementById('gpsStatus').innerText = '设备不支持GPS';
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          updateGPS(pos);
+          map.setView([pos.coords.latitude, pos.coords.longitude], 18);
+        },
+        (err) => {
+          document.getElementById('gpsStatus').innerText = '未获定位权限';
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+
+      // 持续监听
+      navigator.geolocation.watchPosition(updateGPS, null, {
+        enableHighAccuracy: true,
+        maximumAge: 1000
+      });
+    }
+
+    function updateGPS(pos) {
+      const crd = pos.coords;
+      const lat = crd.latitude;
+      const lng = crd.longitude;
+      const acc = Math.round(crd.accuracy);
+
+      const statusEl = document.getElementById('gpsStatus');
+      if (acc <= 10) {
+        statusEl.className = 'gps-status active';
+        statusEl.innerText = `GPS优 (±${acc}米)`;
+      } else if (acc <= 25) {
+        statusEl.className = 'gps-status warn';
+        statusEl.innerText = `GPS良 (±${acc}米)`;
+      } else {
+        statusEl.className = 'gps-status';
+        statusEl.innerText = `室内/弱信号 (±${acc}米)`;
+      }
+
+      // 更新我的位置标记
+      if (!userMarker) {
+        userMarker = L.circleMarker([lat, lng], {
+          radius: 8,
+          fillColor: '#3b82f6',
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.9
+        }).addTo(map);
+      } else {
+        userMarker.setLatLng([lat, lng]);
+      }
+
+      // 如果走圈测量中，自动加点
+      if (isWalking) {
+        if (acc <= 25) { // 剔除严重漂移点
+          const lastPt = points[points.length - 1];
+          if (!lastPt || getDistance(lastPt.lat, lastPt.lng, lat, lng) >= 2.0) {
+            addPoint(lat, lng, false);
+          }
+        }
+      }
+    }
+
+    // 居中定位到自己当前脚下
+    function locateMe() {
+      if (!userMarker) {
+        showToast('正在获取卫星定位...');
+        return;
+      }
+      map.setView(userMarker.getLatLng(), 18);
+      showToast('已定位至当前位置');
+    }
+
+    // 切换模式 (地图戳点 vs 走圈)
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('pillMap').classList.toggle('active', mode === 'map');
+      document.getElementById('pillWalk').classList.toggle('active', mode === 'walk');
+      document.getElementById('mapControls').style.display = mode === 'map' ? 'flex' : 'none';
+      document.getElementById('walkControls').style.display = mode === 'walk' ? 'flex' : 'none';
+      document.getElementById('crosshairGroup').style.display = mode === 'map' ? 'block' : 'none';
+
+      if (mode === 'walk') {
+        showToast('已切换为【走圈模式】：请到田角点开始');
+      } else {
+        showToast('已切换为【卫星地图打点模式】');
+      }
+    }
+
+    // 从中心十字准星添加点 (绝对像素级精准对其中心小白圈)
+    function addPointFromCrosshair() {
+      if (editingPlot) return;
+      const dot = document.getElementById('crosshairDot');
+      const rect = dot.getBoundingClientRect();
+      const mapRect = document.getElementById('map').getBoundingClientRect();
+
+      // 计算小白点几何中心在地图容器内的像素坐标
+      const pixelX = rect.left + rect.width / 2 - mapRect.left;
+      const pixelY = rect.top + rect.height / 2 - mapRect.top;
+
+      const exactLatLng = map.containerPointToLatLng(L.point(pixelX, pixelY));
+      addPoint(exactLatLng.lat, exactLatLng.lng);
+    }
+
+    let editingPlot = null;
+    let originalPointsBackup = [];
+    let editHandlesGroup = null;
+
+    // 重新渲染当前绘制中地块的可拖拽拐角标记
+    function reRenderCurrentMarkers() {
+      markersLayer.clearLayers();
+      const activeColor = PLOT_COLORS[completedPlots.length % PLOT_COLORS.length];
+      points.forEach((p, idx) => {
+        const icon = L.divIcon({
+          className: 'drag-vertex-handle',
+          html: `<div class="vertex-dot" style="border-color:${activeColor};"></div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+        const marker = L.marker([p.lat, p.lng], {
+          icon: icon,
+          draggable: true
+        });
+        marker.on('drag', (e) => {
+          points[idx] = { lat: e.latlng.lat, lng: e.latlng.lng };
+          refreshPolygon();
+        });
+        marker.on('dragend', () => {
+          showToast(`已微调第 ${idx + 1} 个拐角点位置`);
+        });
+        markersLayer.addLayer(marker);
+      });
+    }
+
+    // 添加点通用函数 (每个点均可直接用手指按住拖拽微调)
+    function addPoint(lat, lng, showPointToast = true) {
+      if (editingPlot) return; // 微调修改地块期间严禁添加点
+      points.push({ lat, lng });
+      reRenderCurrentMarkers();
+      refreshPolygon();
+
+      if (showPointToast) {
+        showToast(`已标记第 ${points.length} 个角点 (支持直接按住拖拽微调)`);
+      }
+    }
+
+    // 撤销上一个点
+    function undoLastPoint() {
+      if (points.length === 0) {
+        showToast('暂无可以撤销的拐角点');
+        return;
+      }
+      points.pop();
+      reRenderCurrentMarkers();
+      refreshPolygon();
+      showToast('已撤销上一个点');
+    }
+
+    // 清空重置 (支持清空当前正在测的地块，或清空全部)
+    function clearAllPoints() {
+      if (points.length === 0 && completedPlots.length === 0) {
+        showToast('当前地图是空的，无需清空');
+        return;
+      }
+      if (points.length > 0) {
+        if (!confirm('确定清空【当前正在画】的地块吗？（已保存的其他地块会保留）')) return;
+        points = [];
+        markersLayer.clearLayers();
+        if (polygonLayer) {
+          map.removeLayer(polygonLayer);
+          polygonLayer = null;
+        }
+        document.getElementById('btnNextPlot').style.display = 'none';
+        document.getElementById('btnNextPlotWalk').style.display = 'none';
+        updateReadings(0, 0);
+        showToast('已清空当前地块');
+      } else if (completedPlots.length > 0) {
+        if (!confirm(`确定彻底清空所有已保存的 ${completedPlots.length} 块地吗？`)) return;
+        if (editingPlot) cancelEditingPlot();
+        completedPlots.forEach(p => {
+          plotsLayerGroup.removeLayer(p.polygonLayer);
+          plotsLayerGroup.removeLayer(p.labelMarker);
+        });
+        completedPlots = [];
+        localStorage.removeItem('farm_meter_completed_plots');
+        updateReadings(0, 0);
+        showToast('已全部清空');
+      }
+    }
+
+    // 锁定当前地块并开始测下一块
+    function saveCurrentPlotAndNext() {
+      if (points.length < 3) {
+        showToast('当前地块至少需要标记 3 个角构成封闭区域');
+        return;
+      }
+
+      const sqM = calculatePolygonArea(points);
+      const mu = sqM / SQM_PER_MU;
+      const perim = calculatePerimeter(points, true);
+      const plotIndex = completedPlots.length + 1;
+      const color = PLOT_COLORS[(plotIndex - 1) % PLOT_COLORS.length];
+      const name = `地块 ${plotIndex}`;
+
+      // 计算中心点用于在地图上标出大字
+      let sumLat = 0, sumLng = 0;
+      points.forEach(p => { sumLat += p.lat; sumLng += p.lng; });
+      const centerLat = sumLat / points.length;
+      const centerLng = sumLng / points.length;
+
+      // 创建永久锁定的地块图层
+      const latlngs = points.map(p => [p.lat, p.lng]);
+      const savedPoly = L.polygon(latlngs, {
+        color: color,
+        weight: 3,
+        fillColor: color,
+        fillOpacity: 0.35
+      });
+      plotsLayerGroup.addLayer(savedPoly);
+
+      // 创建地块中间的标签
+      const labelIcon = L.divIcon({
+        className: 'plot-marker-label',
+        html: `<div>${name}</div><div style="font-size:10px; color:#34d399;">${mu.toFixed(2)}亩</div>`,
+        iconSize: [70, 30],
+        iconAnchor: [35, 15]
+      });
+      const labelMarker = L.marker([centerLat, centerLng], { icon: labelIcon });
+      plotsLayerGroup.addLayer(labelMarker);
+
+      const plotObj = {
+        id: Date.now(),
+        name: name,
+        points: [...points],
+        color: color,
+        areaSqM: sqM,
+        areaMu: mu,
+        perimeter: perim,
+        polygonLayer: savedPoly,
+        labelMarker: labelMarker
+      };
+
+      // 点击地图上的地块多边形或标签，可直接触发微调修改
+      savedPoly.on('click', () => {
+        if (!editingPlot) {
+          if (confirm(`【${plotObj.name}】(${plotObj.areaMu.toFixed(2)}亩)\n是否需要微调修改其拐角点位置？`)) {
+            startEditingPlot(plotObj.id);
+          }
+        }
+      });
+      labelMarker.on('click', () => {
+        if (!editingPlot) {
+          if (confirm(`【${plotObj.name}】(${plotObj.areaMu.toFixed(2)}亩)\n是否需要微调修改其拐角点位置？`)) {
+            startEditingPlot(plotObj.id);
+          }
+        }
+      });
+
+      completedPlots.push(plotObj);
+
+      // 清空当前正在操作的点，准备测下一块
+      points = [];
+      markersLayer.clearLayers();
+      if (polygonLayer) {
+        map.removeLayer(polygonLayer);
+        polygonLayer = null;
+      }
+
+      document.getElementById('btnNextPlot').style.display = 'none';
+      document.getElementById('btnNextPlotWalk').style.display = 'none';
+
+      persistPlotsToStorage();
+      updateReadings(0, 0);
+      showToast(`🎉 已成功保存【${name}】(${mu.toFixed(2)}亩)！随时可点击它微调修改`);
+    }
+
+    // 进入某个已保存地块的拐角点微调模式
+    function startEditingPlot(id) {
+      const plot = completedPlots.find(p => p.id === id);
+      if (!plot) return;
+
+      editingPlot = plot;
+      originalPointsBackup = plot.points.map(p => ({ lat: p.lat, lng: p.lng }));
+
+      // 切换底部按钮为【完成修改】和【退出微调】
+      document.getElementById('mapControls').style.display = 'none';
+      document.getElementById('walkControls').style.display = 'none';
+      document.getElementById('editPlotControls').style.display = 'flex';
+      document.getElementById('crosshairGroup').style.display = 'none';
+
+      // 视野平滑移至该地块
+      map.fitBounds(plot.polygonLayer.getBounds(), { padding: [70, 70], maxZoom: 18 });
+
+      // 创建该地块的可拖拽点位
+      if (!editHandlesGroup) {
+        editHandlesGroup = L.layerGroup().addTo(map);
+      }
+      renderEditHandles();
+      showToast(`正在微调【${plot.name}】：直接用手指拖动任意角点`);
+    }
+
+    function renderEditHandles() {
+      if (!editingPlot || !editHandlesGroup) return;
+      editHandlesGroup.clearLayers();
+
+      editingPlot.points.forEach((pt, idx) => {
+        const icon = L.divIcon({
+          className: 'drag-vertex-handle',
+          html: `<div class="vertex-dot" style="border-color: ${editingPlot.color};"></div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const handle = L.marker([pt.lat, pt.lng], {
+          icon: icon,
+          draggable: true,
+          zIndexOffset: 3000
+        });
+
+        handle.on('drag', (e) => {
+          editingPlot.points[idx] = { lat: e.latlng.lat, lng: e.latlng.lng };
+
+          // 实时更新地块多边形边界
+          editingPlot.polygonLayer.setLatLngs(editingPlot.points.map(p => [p.lat, p.lng]));
+
+          // 实时重新计算面积与周长
+          const sqM = calculatePolygonArea(editingPlot.points);
+          editingPlot.areaSqM = sqM;
+          editingPlot.areaMu = sqM / SQM_PER_MU;
+          editingPlot.perimeter = calculatePerimeter(editingPlot.points, true);
+
+          // 实时更新中心标签位置与亩数
+          let sumLat = 0, sumLng = 0;
+          editingPlot.points.forEach(p => { sumLat += p.lat; sumLng += p.lng; });
+          const cLat = sumLat / editingPlot.points.length;
+          const cLng = sumLng / editingPlot.points.length;
+          editingPlot.labelMarker.setLatLng([cLat, cLng]);
+          editingPlot.labelMarker.setIcon(L.divIcon({
+            className: 'plot-marker-label',
+            html: `<div>${editingPlot.name}</div><div style="font-size:10px; color:#34d399;">${editingPlot.areaMu.toFixed(2)}亩</div>`,
+            iconSize: [70, 30],
+            iconAnchor: [35, 15]
+          }));
+
+          // 实时更新顶部总看板读数
+          updateReadings(0, 0);
+        });
+
+        editHandlesGroup.addLayer(handle);
+      });
+    }
+
+    // 完成修改并保存
+    function finishEditingPlot() {
+      if (!editingPlot) return;
+      const name = editingPlot.name;
+      const mu = editingPlot.areaMu;
+
+      if (editHandlesGroup) {
+        editHandlesGroup.clearLayers();
+      }
+
+      document.getElementById('editPlotControls').style.display = 'none';
+      document.getElementById('mapControls').style.display = currentMode === 'map' ? 'flex' : 'none';
+      document.getElementById('walkControls').style.display = currentMode === 'walk' ? 'flex' : 'none';
+      document.getElementById('crosshairGroup').style.display = currentMode === 'map' ? 'block' : 'none';
+
+      persistPlotsToStorage();
+      updateReadings(0, 0);
+      showToast(`🎉 【${name}】修改已成功保存！当前为 ${mu.toFixed(2)} 亩`);
+      editingPlot = null;
+      originalPointsBackup = [];
+    }
+
+    // 取消微调并还原点位
+    function cancelEditingPlot() {
+      if (!editingPlot) return;
+
+      editingPlot.points = originalPointsBackup.map(p => ({ lat: p.lat, lng: p.lng }));
+      editingPlot.polygonLayer.setLatLngs(editingPlot.points.map(p => [p.lat, p.lng]));
+
+      const sqM = calculatePolygonArea(editingPlot.points);
+      editingPlot.areaSqM = sqM;
+      editingPlot.areaMu = sqM / SQM_PER_MU;
+      editingPlot.perimeter = calculatePerimeter(editingPlot.points, true);
+
+      let sumLat = 0, sumLng = 0;
+      editingPlot.points.forEach(p => { sumLat += p.lat; sumLng += p.lng; });
+      const cLat = sumLat / editingPlot.points.length;
+      const cLng = sumLng / editingPlot.points.length;
+      editingPlot.labelMarker.setLatLng([cLat, cLng]);
+
+      if (editHandlesGroup) {
+        editHandlesGroup.clearLayers();
+      }
+
+      document.getElementById('editPlotControls').style.display = 'none';
+      document.getElementById('mapControls').style.display = currentMode === 'map' ? 'flex' : 'none';
+      document.getElementById('walkControls').style.display = currentMode === 'walk' ? 'flex' : 'none';
+      document.getElementById('crosshairGroup').style.display = currentMode === 'map' ? 'block' : 'none';
+
+      updateReadings(0, 0);
+      showToast('已取消修改，点位已复原');
+      editingPlot = null;
+      originalPointsBackup = [];
+    }
+
+    // 删除已保存的某个地块
+    function deleteCompletedPlot(id) {
+      if (editingPlot && editingPlot.id === id) {
+        cancelEditingPlot();
+      }
+      const idx = completedPlots.findIndex(p => p.id === id);
+      if (idx === -1) return;
+      const plot = completedPlots[idx];
+      plotsLayerGroup.removeLayer(plot.polygonLayer);
+      plotsLayerGroup.removeLayer(plot.labelMarker);
+      completedPlots.splice(idx, 1);
+      persistPlotsToStorage();
+      updateReadings(0, 0);
+      renderPlotsList();
+      showToast(`已删除【${plot.name}】`);
+    }
+
+    // 弹窗查看已测地块清单
+    function togglePlotsModal() {
+      const modal = document.getElementById('plotsModal');
+      const isVisible = modal.style.display === 'flex';
+      if (isVisible) {
+        modal.style.display = 'none';
+      } else {
+        renderPlotsList();
+        modal.style.display = 'flex';
+      }
+    }
+
+    function renderPlotsList() {
+      const container = document.getElementById('plotsListBody');
+      const totalCount = completedPlots.length + (points.length >= 3 ? 1 : 0);
+      document.getElementById('modalPlotCount').innerText = totalCount;
+
+      if (completedPlots.length === 0 && points.length < 3) {
+        container.innerHTML = '<div style="color:#94a3b8; text-align:center; padding:24px;">暂无已保存的地块，请在地图上标记</div>';
+        return;
+      }
+
+      let html = '';
+      completedPlots.forEach((plot) => {
+        html += `
+          <div style="background:#0f172a; border:1px solid #334155; border-left:4px solid ${plot.color}; border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-weight:700; color:#f8fafc; font-size:14px;">${plot.name}</div>
+              <div style="font-size:12px; color:#94a3b8; margin-top:2px;">
+                <span style="color:#34d399; font-weight:700; font-size:14px;">${plot.areaMu.toFixed(2)} 亩</span>
+                (${plot.areaSqM.toFixed(1)} ㎡ · 周长 ${plot.perimeter.toFixed(1)}米)
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button onclick="togglePlotsModal(); startEditingPlot(${plot.id});" style="background:#2563eb; color:#fff; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">
+                ✏️ 微调点位
+              </button>
+              <button onclick="deleteCompletedPlot(${plot.id})" style="background:#ef4444; color:#fff; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">
+                删除
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      if (points.length >= 3) {
+        const curSqm = calculatePolygonArea(points);
+        const curMu = curSqm / SQM_PER_MU;
+        html += `
+          <div style="background:#1e293b; border:1px dashed #10b981; border-radius:10px; padding:10px 14px; margin-bottom:8px;">
+            <div style="font-weight:700; color:#34d399; font-size:13px;">当前正在测量的地块</div>
+            <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">
+              <strong>${curMu.toFixed(2)} 亩</strong> (${curSqm.toFixed(1)} ㎡)
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // 走圈模式开始
+    function startWalking() {
+      if (points.length > 0) clearAllPoints();
+      isWalking = true;
+      document.getElementById('btnWalkStart').style.display = 'none';
+      document.getElementById('btnWalkStop').style.display = 'flex';
+      showToast('走圈测量开始！请贴着田埂正常走一圈');
+    }
+
+    // 走圈模式结束
+    function stopWalking() {
+      if (points.length < 3) {
+        alert('记录点数少于3个，无法计算面积！请继续绕田走完。');
+        return;
+      }
+      isWalking = false;
+      document.getElementById('btnWalkStart').style.display = 'flex';
+      document.getElementById('btnWalkStop').style.display = 'none';
+      document.getElementById('btnNextPlotWalk').style.display = 'flex';
+      refreshPolygon(true);
+      showToast('🎉 测量完成！可点击【存为地块·测下一块】继续连测');
+    }
+
+    // 重新计算并画多边形
+    function refreshPolygon(closed = true) {
+      document.getElementById('pointCount').innerText = points.length;
+
+      if (polygonLayer) {
+        map.removeLayer(polygonLayer);
+        polygonLayer = null;
+      }
+
+      if (points.length < 2) {
+        document.getElementById('btnNextPlot').style.display = 'none';
+        updateReadings(0, 0);
+        return;
+      }
+
+      const latlngs = points.map(p => [p.lat, p.lng]);
+      const activeColor = PLOT_COLORS[completedPlots.length % PLOT_COLORS.length];
+
+      if (points.length >= 3) {
+        polygonLayer = L.polygon(latlngs, {
+          color: activeColor,
+          weight: 3,
+          fillColor: activeColor,
+          fillOpacity: 0.35
+        }).addTo(map);
+
+        if (currentMode === 'map') {
+          document.getElementById('btnNextPlot').style.display = 'flex';
+        }
+
+        const areaSqM = calculatePolygonArea(points);
+        const perimeter = calculatePerimeter(points, closed);
+        updateReadings(areaSqM, perimeter);
+      } else {
+        document.getElementById('btnNextPlot').style.display = 'none';
+        polygonLayer = L.polyline(latlngs, {
+          color: activeColor,
+          weight: 3
+        }).addTo(map);
+        const perimeter = calculatePerimeter(points, false);
+        updateReadings(0, perimeter);
+      }
+    }
+
+    // 更新屏幕读数 (合计所有已保存地块与当前地块)
+    function updateReadings(currentSqM = 0, currentPerimeter = 0) {
+      let totalSqm = currentSqM;
+      let totalPerimeter = currentPerimeter;
+
+      completedPlots.forEach(p => {
+        totalSqm += p.areaSqM;
+        totalPerimeter += p.perimeter;
+      });
+
+      const totalMu = totalSqm / SQM_PER_MU;
+      document.getElementById('areaMu').innerText = totalMu.toFixed(2);
+      document.getElementById('areaSqm').innerText = totalSqm.toFixed(1);
+      document.getElementById('perimeter').innerText = totalPerimeter.toFixed(1);
+
+      const totalCount = completedPlots.length + (points.length >= 3 ? 1 : 0);
+      document.getElementById('plotTotalBadge').innerText = totalCount;
+
+      const wholeMu = Math.floor(totalMu);
+      const remainder1 = (totalMu - wholeMu) * 10;
+      const fen = Math.floor(remainder1);
+      const li = Math.round((remainder1 - fen) * 10);
+
+      if (completedPlots.length > 0) {
+        document.getElementById('areaDetail').innerText = `已连测 ${completedPlots.length} 块地 · 合计约 ${wholeMu}亩${fen}分${li}厘`;
+      } else {
+        document.getElementById('areaDetail').innerText = `约 ${wholeMu} 亩 ${fen} 分 ${li} 厘`;
+      }
+
+      updateSaveBtnState();
+    }
+
+    // 动态同步更新保存按钮和撤销按钮状态 (左侧小悬浮钮)
+    function updateSaveBtnState() {
+      const saveBtn = document.getElementById('btnSaveImg');
+      const undoBtn = document.getElementById('btnUndo');
+      const hasData = completedPlots.length > 0 || points.length >= 3;
+      if (saveBtn) {
+        saveBtn.style.opacity = hasData ? '1' : '0.55';
+        saveBtn.style.boxShadow = hasData ? '0 0 12px rgba(245, 158, 11, 0.45)' : 'none';
+      }
+      if (undoBtn) {
+        undoBtn.style.opacity = points.length > 0 ? '1' : '0.4';
+      }
+    }
+
+    // 严谨高斯/球面多边形面积算法 (平方米)
+    function calculatePolygonArea(pts) {
+      if (pts.length < 3) return 0;
+      let total = 0.0;
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const p1 = pts[i];
+        const p2 = pts[j];
+        const lat1Rad = p1.lat * Math.PI / 180.0;
+        const lat2Rad = p2.lat * Math.PI / 180.0;
+        const lonDiffRad = (p2.lng - p1.lng) * Math.PI / 180.0;
+        total += lonDiffRad * (2.0 + Math.sin(lat1Rad) + Math.sin(lat2Rad));
+      }
+      return Math.abs(total * EARTH_RADIUS * EARTH_RADIUS / 2.0);
+    }
+
+    // 周长算法
+    function calculatePerimeter(pts, closed = true) {
+      let d = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        d += getDistance(pts[i].lat, pts[i].lng, pts[i+1].lat, pts[i+1].lng);
+      }
+      if (closed && pts.length >= 3) {
+        d += getDistance(pts[pts.length - 1].lat, pts[pts.length - 1].lng, pts[0].lat, pts[0].lng);
+      }
+      return d;
+    }
+
+    // 导出与数据持久化逻辑
+    function toggleExportModal() {
+      const modal = document.getElementById('exportModal');
+      const isVisible = modal.style.display === 'flex';
+      if (isVisible) {
+        modal.style.display = 'none';
+      } else {
+        const totalCount = completedPlots.length + (points.length >= 3 ? 1 : 0);
+        document.getElementById('exportPlotCount').innerText = totalCount;
+        modal.style.display = 'flex';
+      }
+    }
+
+    // 收集所有有效地块（包含已封存地块和当前正在画的地块）
+    function getAllPlotsForExport() {
+      const list = completedPlots.map(p => ({
+        name: p.name,
+        areaMu: p.areaMu,
+        areaSqM: p.areaSqM,
+        perimeter: p.perimeter,
+        points: p.points,
+        color: p.color
+      }));
+      if (points.length >= 3) {
+        const sqM = calculatePolygonArea(points);
+        list.push({
+          name: `地块 ${list.length + 1} (当前)`,
+          areaMu: sqM / SQM_PER_MU,
+          areaSqM: sqM,
+          perimeter: calculatePerimeter(points, true),
+          points: [...points],
+          color: PLOT_COLORS[list.length % PLOT_COLORS.length]
+        });
+      }
+      return list;
+    }
+
+    // 1. 导出为 Excel 账本 (.csv 表格，WPS/微信/电脑Excel即开即用)
+    function exportCSV() {
+      const plots = getAllPlotsForExport();
+      if (plots.length === 0) {
+        showToast('暂无可导出的地块数据');
+        return;
+      }
+
+      // 添加 UTF-8 BOM 头，防止 Windows Excel 打开中文变成乱码
+      let csvContent = '\uFEFF';
+      csvContent += '地块序号,地块名称,面积(亩),折合亩分厘,面积(平方米),地块周长(米),拐角点数,中心经度,中心纬度\n';
+
+      let totalMu = 0;
+      let totalSqM = 0;
+      let totalPerimeter = 0;
+      let totalPoints = 0;
+
+      plots.forEach((p, idx) => {
+        totalMu += p.areaMu;
+        totalSqM += p.areaSqM;
+        totalPerimeter += p.perimeter;
+        totalPoints += p.points.length;
+
+        const wholeMu = Math.floor(p.areaMu);
+        const rem1 = (p.areaMu - wholeMu) * 10;
+        const fen = Math.floor(rem1);
+        const li = Math.round((rem1 - fen) * 10);
+        const muDetail = `${wholeMu}亩${fen}分${li}厘`;
+
+        let sumLat = 0, sumLng = 0;
+        p.points.forEach(pt => { sumLat += pt.lat; sumLng += pt.lng; });
+        const cLat = (sumLat / p.points.length).toFixed(6);
+        const cLng = (sumLng / p.points.length).toFixed(6);
+
+        csvContent += `${idx + 1},${p.name},${p.areaMu.toFixed(2)},${muDetail},${p.areaSqM.toFixed(1)},${p.perimeter.toFixed(1)},${p.points.length},${cLng},${cLat}\n`;
+      });
+
+      const totalWholeMu = Math.floor(totalMu);
+      const totalRem1 = (totalMu - totalWholeMu) * 10;
+      const totalFen = Math.floor(totalRem1);
+      const totalLi = Math.round((totalRem1 - totalFen) * 10);
+      const totalMuDetail = `${totalWholeMu}亩${totalFen}分${totalLi}厘`;
+
+      csvContent += `\n【合计汇总】,共 ${plots.length} 块田,${totalMu.toFixed(2)},${totalMuDetail},${totalSqM.toFixed(1)},${totalPerimeter.toFixed(1)},${totalPoints},,\n`;
+      csvContent += `\n制表时间,"${new Date().toLocaleString('zh-CN')}",制表工具,田亩测量 (GPS高精测绘),坐标标准,WGS-84全球标准经纬度\n`;
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+      const fileName = `田亩测量账本_${dateStr}.csv`;
+
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toggleExportModal();
+      showToast('🎉 Excel 账本已生成并开始下载！');
+    }
+
+    // 2. 一键复制排版优美的微信文字账单
+    function copyWeChatSummary() {
+      const plots = getAllPlotsForExport();
+      if (plots.length === 0) {
+        showToast('暂无可导出的地块数据');
+        return;
+      }
+
+      let totalMu = 0;
+      let totalSqM = 0;
+      let totalPerimeter = 0;
+
+      let msg = `🌾【田亩测量明细账单】\n`;
+      msg += `📅 测量时间: ${new Date().toLocaleString('zh-CN')}\n`;
+      msg += `------------------------------------\n`;
+
+      plots.forEach((p, idx) => {
+        totalMu += p.areaMu;
+        totalSqM += p.areaSqM;
+        totalPerimeter += p.perimeter;
+
+        const wholeMu = Math.floor(p.areaMu);
+        const rem1 = (p.areaMu - wholeMu) * 10;
+        const fen = Math.floor(rem1);
+        const li = Math.round((rem1 - fen) * 10);
+        msg += `🌱 ${p.name}: ${p.areaMu.toFixed(2)} 亩 (约${wholeMu}亩${fen}分${li}厘)\n`;
+        msg += `   └ 面积: ${p.areaSqM.toFixed(1)} ㎡ · 周长: ${p.perimeter.toFixed(1)} 米 (${p.points.length}个角)\n`;
+      });
+
+      const totalWholeMu = Math.floor(totalMu);
+      const totalRem1 = (totalMu - totalWholeMu) * 10;
+      const totalFen = Math.floor(totalRem1);
+      const totalLi = Math.round((totalRem1 - totalFen) * 10);
+
+      msg += `------------------------------------\n`;
+      msg += `📊 地块总数: 共 ${plots.length} 块田\n`;
+      msg += `🌾 测得总面积: ${totalMu.toFixed(2)} 亩 (约 ${totalWholeMu}亩${totalFen}分${totalLi}厘)\n`;
+      msg += `📐 折合平方米: ${totalSqM.toFixed(1)} ㎡\n`;
+      msg += `📏 累计总周长: ${totalPerimeter.toFixed(1)} 米\n`;
+      msg += `📌 测绘工具: 田亩测量 (精准GPS卫星图定位)\n`;
+
+      // 剪贴板复制逻辑
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(() => {
+          toggleExportModal();
+          alert('✅ 测量账单已复制到剪贴板！\n\n您可以直接切换到微信，粘贴发送给机手、农户或村里群聊。');
+        }).catch(() => {
+          fallbackCopyText(msg);
+        });
+      } else {
+        fallbackCopyText(msg);
+      }
+    }
+
+    function fallbackCopyText(text) {
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      textArea.style.position = 'fixed';
+      textArea.style.top = '0';
+      textArea.style.left = '0';
+      textArea.style.opacity = '0';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        toggleExportModal();
+        alert('✅ 测量账单已复制到剪贴板！\n\n您可以直接切换到微信，粘贴发送给机手或农户。');
+      } catch (err) {
+        prompt('请长按下方文字手动复制：', text);
+      }
+      document.body.removeChild(textArea);
+    }
+
+    // 3. 导出标准 KML 矢量地图航线 (奥维互动地图、大疆农用无人机通用)
+    function exportKML() {
+      const plots = getAllPlotsForExport();
+      if (plots.length === 0) {
+        showToast('暂无可导出的地块数据');
+        return;
+      }
+
+      let kml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+      kml += `<kml xmlns="http://www.opengis.net/kml/2.2">\n`;
+      kml += `  <Document>\n`;
+      kml += `    <name>田亩测量航线边界</name>\n`;
+      kml += `    <description>生成自田亩测量 - 适用于奥维地图/大疆农业无人机作业</description>\n`;
+
+      plots.forEach((p, idx) => {
+        kml += `    <Placemark>\n`;
+        kml += `      <name>${p.name} (${p.areaMu.toFixed(2)}亩)</name>\n`;
+        kml += `      <description>面积: ${p.areaMu.toFixed(2)}亩 (${p.areaSqM.toFixed(1)}㎡), 周长: ${p.perimeter.toFixed(1)}米</description>\n`;
+        kml += `      <Polygon>\n`;
+        kml += `        <outerBoundaryIs>\n`;
+        kml += `          <LinearRing>\n`;
+        kml += `            <coordinates>\n`;
+        // KML 格式标准: 经度,纬度,海拔
+        p.points.forEach(pt => {
+          kml += `              ${pt.lng},${pt.lat},0\n`;
+        });
+        // 闭合
+        if (p.points.length > 0) {
+          kml += `              ${p.points[0].lng},${p.points[0].lat},0\n`;
+        }
+        kml += `            </coordinates>\n`;
+        kml += `          </LinearRing>\n`;
+        kml += `        </outerBoundaryIs>\n`;
+        kml += `      </Polygon>\n`;
+        kml += `    </Placemark>\n`;
+      });
+
+      kml += `  </Document>\n`;
+      kml += `</kml>`;
+
+      const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml;charset=utf-8;' });
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+      const fileName = `地块边界航线_${dateStr}.kml`;
+
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toggleExportModal();
+      showToast('🎉 KML 矢量地图航线已下载！');
+    }
+
+    // 本地持久化保存与恢复 (防止手滑刷新丢数据)
+    function persistPlotsToStorage() {
+      try {
+        const rawList = completedPlots.map(p => ({
+          id: p.id,
+          name: p.name,
+          points: p.points,
+          color: p.color,
+          areaSqM: p.areaSqM,
+          areaMu: p.areaMu,
+          perimeter: p.perimeter
+        }));
+        localStorage.setItem('farm_meter_completed_plots', JSON.stringify(rawList));
+      } catch (e) {
+        console.warn('Storage save failed:', e);
+      }
+    }
+
+    function loadPlotsFromStorage() {
+      try {
+        const data = localStorage.getItem('farm_meter_completed_plots');
+        if (!data) return;
+        const list = JSON.parse(data);
+        if (Array.isArray(list) && list.length > 0) {
+          list.forEach(item => {
+            const latlngs = item.points.map(p => [p.lat, p.lng]);
+            const savedPoly = L.polygon(latlngs, {
+              color: item.color,
+              weight: 3,
+              fillColor: item.color,
+              fillOpacity: 0.35
+            });
+            plotsLayerGroup.addLayer(savedPoly);
+
+            let sumLat = 0, sumLng = 0;
+            item.points.forEach(p => { sumLat += p.lat; sumLng += p.lng; });
+            const cLat = sumLat / item.points.length;
+            const cLng = sumLng / item.points.length;
+
+            const labelIcon = L.divIcon({
+              className: 'plot-marker-label',
+              html: `<div>${item.name}</div><div style="font-size:10px; color:#34d399;">${item.areaMu.toFixed(2)}亩</div>`,
+              iconSize: [70, 30],
+              iconAnchor: [35, 15]
+            });
+            const labelMarker = L.marker([cLat, cLng], { icon: labelIcon });
+            plotsLayerGroup.addLayer(labelMarker);
+
+            const plotObj = {
+              ...item,
+              polygonLayer: savedPoly,
+              labelMarker: labelMarker
+            };
+
+            savedPoly.on('click', () => {
+              if (!editingPlot && confirm(`【${plotObj.name}】(${plotObj.areaMu.toFixed(2)}亩)\n是否需要微调修改其拐角点位置？`)) {
+                startEditingPlot(plotObj.id);
+              }
+            });
+            labelMarker.on('click', () => {
+              if (!editingPlot && confirm(`【${plotObj.name}】(${plotObj.areaMu.toFixed(2)}亩)\n是否需要微调修改其拐角点位置？`)) {
+                startEditingPlot(plotObj.id);
+              }
+            });
+
+            completedPlots.push(plotObj);
+          });
+
+          updateReadings(0, 0);
+          showToast(`已自动为您恢复之前测量的 ${list.length} 块地`);
+        }
+      } catch (e) {
+        console.warn('Storage restore failed:', e);
+      }
+    }
+
+    // 两点距离 (Haversine 算法)
+    function getDistance(lat1, lon1, lat2, lon2) {
+      const dLat = (lat2 - lat1) * Math.PI / 180.0;
+      const dLon = (lon2 - lon1) * Math.PI / 180.0;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180.0) * Math.cos(lat2 * Math.PI / 180.0) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return EARTH_RADIUS * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    window.addEventListener('DOMContentLoaded', initMap);
+  </script>
+</body>
+</html>

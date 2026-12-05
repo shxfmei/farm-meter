@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="OutdoorApp">
+  <trk>
+    <name>玉米地走圈轨迹</name>
+    <trkseg>
+      <trkpt lat="31.230000" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230054" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230108" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230162" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230216" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230269" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230323" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230377" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230431" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230485" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470000"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470076"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470152"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470228"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470303"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470379"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470455"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470531"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470607"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470683"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230539" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230485" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230431" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230377" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230323" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230269" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230216" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230162" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230108" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230054" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470759"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470683"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470607"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470531"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470455"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470379"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470303"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470228"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470152"><ele>15.0</ele></trkpt>
+      <trkpt lat="31.230000" lon="121.470076"><ele>15.0</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
