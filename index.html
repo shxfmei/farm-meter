@@ -946,14 +946,17 @@
 
     <!-- 走圈测量模式按钮组 -->
     <div class="action-row action-row-center" id="walkControls" style="display: none; gap: 14px;">
-      <!-- 开始按钮 (精炼纯粹) -->
-      <button class="btn btn-main" style="border-radius: 28px; padding: 12px 32px; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(16,185,129,0.45);" id="btnWalkStart" onclick="startWalking()">
+      <!-- 开始按钮 (未开始时居中显示) -->
+      <button class="btn btn-main" style="border-radius: 28px; padding: 12px 36px; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(16,185,129,0.45);" id="btnWalkStart" onclick="startWalking()">
         ▶ 开始
       </button>
 
-      <!-- 完成按钮 (精炼醒目) -->
-      <button class="btn btn-danger" style="display: none; border-radius: 28px; padding: 12px 32px; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(239,68,68,0.45);" id="btnWalkStop" onclick="stopWalking()">
+      <!-- 走圈进行中：完成按钮 (红绿醒目) + 取消按钮 (随时返回) -->
+      <button class="btn btn-danger" style="display: none; border-radius: 28px; padding: 12px 28px; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(239,68,68,0.45);" id="btnWalkStop" onclick="stopWalking()">
         ⏹ 完成
+      </button>
+      <button class="btn btn-sub" style="display: none; border-radius: 28px; padding: 12px 22px; font-size: 15px; font-weight: 600;" id="btnWalkCancel" onclick="cancelWalking()">
+        ✕ 取消
       </button>
 
       <!-- 存为地块·测下一块 (测完一块后出现) -->
@@ -1718,6 +1721,10 @@
       // 切换模式时根据需要渲染/隐藏圆圈
       reRenderCurrentMarkers();
 
+      if (mode === 'map' && isWalking) {
+        cancelWalking();
+      }
+
       if (mode === 'walk') {
         showToast('已切换为【走圈模式】：请到田角点点击【开始】');
       } else {
@@ -1811,6 +1818,12 @@
         if (polygonLayer) {
           map.removeLayer(polygonLayer);
           polygonLayer = null;
+        }
+        if (isWalking) {
+          isWalking = false;
+          document.getElementById('btnWalkStart').style.display = 'flex';
+          document.getElementById('btnWalkStop').style.display = 'none';
+          document.getElementById('btnWalkCancel').style.display = 'none';
         }
         document.getElementById('btnNextPlot').style.display = 'none';
         document.getElementById('btnNextPlotWalk').style.display = 'none';
@@ -2127,25 +2140,56 @@
 
     // 走圈模式开始
     function startWalking() {
-      if (points.length > 0) clearAllPoints();
+      // 开启走圈前清空未锁存的临时绘制
+      if (points.length > 0) {
+        points = [];
+        markersLayer.clearLayers();
+        if (polygonLayer) {
+          map.removeLayer(polygonLayer);
+          polygonLayer = null;
+        }
+        updateReadings(0, 0);
+      }
       isWalking = true;
       document.getElementById('btnWalkStart').style.display = 'none';
       document.getElementById('btnWalkStop').style.display = 'flex';
+      document.getElementById('btnWalkCancel').style.display = 'flex';
       document.getElementById('btnNextPlotWalk').style.display = 'none';
       // 走圈开始时锁定视野居中到脚下
       if (userMarker) map.setView(userMarker.getLatLng(), 18);
       showToast('走圈测量开始！请沿田埂正常步行');
     }
 
+    // 取消本次走圈 (安全撤销，重回未开始状态)
+    function cancelWalking() {
+      isWalking = false;
+      points = [];
+      markersLayer.clearLayers();
+      if (polygonLayer) {
+        map.removeLayer(polygonLayer);
+        polygonLayer = null;
+      }
+      updateReadings(0, 0);
+      document.getElementById('pointCount').innerText = '0';
+      document.getElementById('btnWalkStart').style.display = 'flex';
+      document.getElementById('btnWalkStop').style.display = 'none';
+      document.getElementById('btnWalkCancel').style.display = 'none';
+      document.getElementById('btnNextPlotWalk').style.display = 'none';
+      showToast('已取消本次走圈');
+    }
+
     // 走圈模式结束
     function stopWalking() {
       if (points.length < 3) {
-        alert('记录点数少于3个，无法计算面积！请继续绕田走完。');
+        if (confirm('当前记录的轨迹点不足 3 个（无法计算多边形面积）。\n\n是否取消本次测量？\n（点击【确定】取消并重新开始，点击【取消】继续绕田步行）')) {
+          cancelWalking();
+        }
         return;
       }
       isWalking = false;
       document.getElementById('btnWalkStart').style.display = 'flex';
       document.getElementById('btnWalkStop').style.display = 'none';
+      document.getElementById('btnWalkCancel').style.display = 'none';
       document.getElementById('btnNextPlotWalk').style.display = 'flex';
       refreshPolygon(true);
       showToast('🎉 测量完成！可点击【存为地块·测下一块】继续连测');
