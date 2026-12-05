@@ -1572,26 +1572,51 @@
     // 初始化 GPS 追踪
     function initGPS() {
       if (!('geolocation' in navigator)) {
-        document.getElementById('gpsStatus').innerText = '设备不支持GPS';
+        const el = document.getElementById('gpsStatus');
+        if (el) el.innerText = '设备不支持GPS';
         return;
       }
 
+      const statusEl = document.getElementById('gpsStatus');
+      if (statusEl) statusEl.innerText = 'GPS搜星中...';
+
+      // 阶段1：先快速获取一次（容忍度高，先迅速让地图居中定位）
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           updateGPS(pos);
-          map.setView([pos.coords.latitude, pos.coords.longitude], 18);
+          if (map) map.setView([pos.coords.latitude, pos.coords.longitude], 18);
         },
         (err) => {
-          document.getElementById('gpsStatus').innerText = '未获定位权限';
+          handleGPSError(err);
         },
-        { enableHighAccuracy: true, timeout: 8000 }
+        { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
       );
 
-      // 持续监听
-      navigator.geolocation.watchPosition(updateGPS, null, {
-        enableHighAccuracy: true,
-        maximumAge: 1000
-      });
+      // 阶段2：持续高精度定位追踪 (用于走圈与田埂实测)
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          updateGPS(pos);
+        },
+        (err) => {
+          handleGPSError(err);
+        },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 25000 }
+      );
+    }
+
+    function handleGPSError(err) {
+      const statusEl = document.getElementById('gpsStatus');
+      if (!statusEl) return;
+      if (err.code === 1) { // 确实被拒绝了权限
+        statusEl.className = 'gps-status warn';
+        statusEl.innerText = '定位未开启';
+      } else if (err.code === 2) { // 无法获取位置（室内无卫星信号）
+        statusEl.className = 'gps-status';
+        statusEl.innerText = '室内无信号';
+      } else if (err.code === 3) { // 超时（正在等待卫星信号）
+        statusEl.className = 'gps-status';
+        statusEl.innerText = 'GPS搜星中...';
+      }
     }
 
     function updateGPS(pos) {
@@ -1639,12 +1664,32 @@
 
     // 居中定位到自己当前脚下
     function locateMe() {
-      if (!userMarker) {
-        showToast('正在获取卫星定位...');
+      if (userMarker) {
+        map.setView(userMarker.getLatLng(), 18);
+        showToast('已定位至当前位置');
         return;
       }
-      map.setView(userMarker.getLatLng(), 18);
-      showToast('已定位至当前位置');
+      showToast('正在主动获取实时定位...');
+      if (!('geolocation' in navigator)) {
+        showToast('设备不支持定位功能');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          updateGPS(pos);
+          map.setView([pos.coords.latitude, pos.coords.longitude], 18);
+          showToast('已成功定位至当前位置');
+        },
+        (err) => {
+          handleGPSError(err);
+          if (err.code === 1) {
+            alert('请检查：1. 手机下拉菜单的【位置信息/GPS】是否已开启；2. 微信的【位置权限】是否已允许。');
+          } else {
+            showToast('当前可能处于室内无卫星信号，请稍候');
+          }
+        },
+        { enableHighAccuracy: true, timeout: 12000 }
+      );
     }
 
     // 切换模式 (地图戳点 vs 走圈)
