@@ -1128,6 +1128,19 @@
     </div>
   </div>
 
+  <!-- 通用提示轻弹窗 (替代浏览器生硬且按钮文字混乱的系统 alert，提供唯一的【知道了】按钮) -->
+  <div class="modal-overlay" id="noticeModal" style="display: none; z-index: 3500;" onclick="if(event.target===this) closeNoticeModal()">
+    <div class="modal-box" style="max-width: 320px; padding: 24px 20px 20px; text-align: center; border-radius: 20px; background: #0f172a; border: 1.2px solid rgba(255,255,255,0.18); box-shadow: 0 20px 45px rgba(0,0,0,0.85);">
+      <div style="font-size: 34px; margin-bottom: 8px;">🌾</div>
+      <div id="noticeTitle" style="font-size: 18px; font-weight: 700; color: #f8fafc; margin-bottom: 12px;">提示</div>
+      <div id="noticeMsg" style="font-size: 14px; color: #cbd5e1; line-height: 1.65; margin-bottom: 22px; text-align: left; background: rgba(30,41,59,0.7); padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
+      </div>
+      <button class="btn btn-main" style="width: 100%; border-radius: 26px; padding: 12px 0; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(16,185,129,0.4);" onclick="closeNoticeModal()">
+        知道了
+      </button>
+    </div>
+  </div>
+
   <div id="toast">提示信息</div>
 
   <!-- 引入 Leaflet 地图核心与图片生成库 -->
@@ -2226,12 +2239,24 @@
       showToast('已取消本次走圈');
     }
 
+    // 提示轻弹窗显示与关闭
+    function showNoticeModal(title, msg) {
+      document.getElementById('noticeTitle').innerText = title || '温馨提示';
+      document.getElementById('noticeMsg').innerHTML = msg;
+      document.getElementById('noticeModal').style.display = 'flex';
+    }
+
+    function closeNoticeModal() {
+      document.getElementById('noticeModal').style.display = 'none';
+    }
+
     // 走圈模式结束
     function stopWalking() {
       if (points.length < 3) {
-        if (confirm('当前记录的轨迹点不足 3 个（无法计算多边形面积）。\n\n是否取消本次测量？\n（点击【确定】取消并重新开始，点击【取消】继续绕田步行）')) {
-          cancelWalking();
-        }
+        showNoticeModal(
+          '点数不足，无法完成',
+          '需要沿田埂至少记录 <strong>3 个位置点</strong>才能闭合算面积。<br><br>• 请继续绕田走完一圈后再点【完成】；<br>• 若不想测了，直接点下方的 <strong>【✕ 取消】</strong> 即可。'
+        );
         return;
       }
       isWalking = false;
