@@ -932,13 +932,18 @@
     </div>
 
     <!-- 走圈测量模式按钮组 -->
-    <div class="action-row action-row-center" id="walkControls" style="display: none;">
-      <button class="btn btn-main" style="border-radius: 28px; padding: 12px 24px;" id="btnWalkStart" onclick="startWalking()">
-        ▶ 开始走圈 (揣兜走)
+    <div class="action-row action-row-center" id="walkControls" style="display: none; gap: 14px;">
+      <!-- 开始按钮 (精炼纯粹) -->
+      <button class="btn btn-main" style="border-radius: 28px; padding: 12px 32px; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(16,185,129,0.45);" id="btnWalkStart" onclick="startWalking()">
+        ▶ 开始
       </button>
-      <button class="btn btn-danger" style="display: none; border-radius: 28px; padding: 12px 24px;" id="btnWalkStop" onclick="stopWalking()">
-        ⏹ 走回起点·完成封圈
+
+      <!-- 完成按钮 (精炼醒目) -->
+      <button class="btn btn-danger" style="display: none; border-radius: 28px; padding: 12px 32px; font-size: 16px; font-weight: 700; box-shadow: 0 4px 14px rgba(239,68,68,0.45);" id="btnWalkStop" onclick="stopWalking()">
+        ⏹ 完成
       </button>
+
+      <!-- 存为地块·测下一块 (测完一块后出现) -->
       <button class="btn-next-crystal" id="btnNextPlotWalk" style="display: none;" onclick="saveCurrentPlotAndNext()">
         <span class="next-crystal-icon">✨</span>
         <span>存为地块·测下一块</span>
@@ -1643,26 +1648,28 @@
         statusEl.innerText = `● ±${acc}米`;
       }
 
-      // 更新我的位置标记
+      // 更新我的位置标记 (醒目的高亮蓝白脉冲导航点，随着人移动而移动)
       if (!userMarker) {
         userMarker = L.circleMarker([lat, lng], {
-          radius: 8,
-          fillColor: '#3b82f6',
+          radius: 9,
+          fillColor: '#0ea5e9',
           color: '#ffffff',
-          weight: 2,
+          weight: 3,
           opacity: 1,
-          fillOpacity: 0.9
+          fillOpacity: 1
         }).addTo(map);
       } else {
         userMarker.setLatLng([lat, lng]);
       }
 
-      // 如果走圈测量中，自动加点
+      // 如果走圈测量中，自动加点并跟随视角
       if (isWalking) {
         if (acc <= 25) { // 剔除严重漂移点
           const lastPt = points[points.length - 1];
           if (!lastPt || getDistance(lastPt.lat, lastPt.lng, lat, lng) >= 2.0) {
             addPoint(lat, lng, false);
+            // 自动随人平滑移动地图视野
+            map.panTo([lat, lng], { animate: true, duration: 0.5 });
           }
         }
       }
@@ -1707,8 +1714,11 @@
       document.getElementById('walkControls').style.display = mode === 'walk' ? 'flex' : 'none';
       document.getElementById('crosshairGroup').style.display = mode === 'map' ? 'block' : 'none';
 
+      // 切换模式时根据需要渲染/隐藏圆圈
+      reRenderCurrentMarkers();
+
       if (mode === 'walk') {
-        showToast('已切换为【走圈模式】：请到田角点开始');
+        showToast('已切换为【走圈模式】：请到田角点点击【开始】');
       } else {
         showToast('已切换为【卫星地图打点模式】');
       }
@@ -1736,6 +1746,10 @@
     // 重新渲染当前绘制中地块的可拖拽拐角标记
     function reRenderCurrentMarkers() {
       markersLayer.clearLayers();
+      // 走圈模式下：纯净无圈，只画轨迹线，不显示大量密密麻麻的小圆圈（只显示实时当前脚下位置点）
+      if (currentMode === 'walk') {
+        return;
+      }
       const activeColor = PLOT_COLORS[completedPlots.length % PLOT_COLORS.length];
       points.forEach((p, idx) => {
         const icon = L.divIcon({
@@ -2116,7 +2130,10 @@
       isWalking = true;
       document.getElementById('btnWalkStart').style.display = 'none';
       document.getElementById('btnWalkStop').style.display = 'flex';
-      showToast('走圈测量开始！请贴着田埂正常走一圈');
+      document.getElementById('btnNextPlotWalk').style.display = 'none';
+      // 走圈开始时锁定视野居中到脚下
+      if (userMarker) map.setView(userMarker.getLatLng(), 18);
+      showToast('走圈测量开始！请沿田埂正常步行');
     }
 
     // 走圈模式结束
