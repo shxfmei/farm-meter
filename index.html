@@ -807,11 +807,11 @@
     <div class="panel-header">
       <div class="brand-title-wrap">
         <span class="brand-title-text">🌾 田亩测量</span>
-        <span class="gps-status" id="gpsStatus">GPS 就绪</span>
+        <span class="gps-status" id="gpsStatus">● 搜星中</span>
       </div>
       <div class="header-mode-switch">
-        <button class="mode-pill-mini active" id="pillMap" onclick="switchMode('map')">📍 打点测</button>
-        <button class="mode-pill-mini" id="pillWalk" onclick="switchMode('walk')">👣 走一圈</button>
+        <button class="mode-pill-mini active" id="pillMap" onclick="switchMode('map')">📍 打点</button>
+        <button class="mode-pill-mini" id="pillWalk" onclick="switchMode('walk')">👣 走圈</button>
       </div>
     </div>
 
@@ -1615,13 +1615,13 @@
       if (!statusEl) return;
       if (err.code === 1) { // 确实被拒绝了权限
         statusEl.className = 'gps-status warn';
-        statusEl.innerText = '定位未开启';
+        statusEl.innerText = '● 未开定位';
       } else if (err.code === 2) { // 无法获取位置（室内无卫星信号）
         statusEl.className = 'gps-status';
-        statusEl.innerText = '室内无信号';
+        statusEl.innerText = '● 室内无星';
       } else if (err.code === 3) { // 超时（正在等待卫星信号）
         statusEl.className = 'gps-status';
-        statusEl.innerText = 'GPS搜星中...';
+        statusEl.innerText = '● 搜星中';
       }
     }
 
@@ -1634,13 +1634,13 @@
       const statusEl = document.getElementById('gpsStatus');
       if (acc <= 10) {
         statusEl.className = 'gps-status active';
-        statusEl.innerText = `GPS优 (±${acc}米)`;
+        statusEl.innerText = `● ±${acc}米`;
       } else if (acc <= 25) {
         statusEl.className = 'gps-status warn';
-        statusEl.innerText = `GPS良 (±${acc}米)`;
+        statusEl.innerText = `● ±${acc}米`;
       } else {
         statusEl.className = 'gps-status';
-        statusEl.innerText = `室内/弱信号 (±${acc}米)`;
+        statusEl.innerText = `● ±${acc}米`;
       }
 
       // 更新我的位置标记
