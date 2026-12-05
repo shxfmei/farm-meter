@@ -1,80 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="lineBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#091410" />
-      <stop offset="50%" stop-color="#0f231b" />
-      <stop offset="100%" stop-color="#04120d" />
+    <!-- 背景：纯净温润的护眼米白纸质渐变 (无印日系风) -->
+    <linearGradient id="paperBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f8fafc" />
     </linearGradient>
 
-    <!-- 晨曦暖阳光晕渐变 -->
-    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.9" />
-      <stop offset="40%" stop-color="#fbbf24" stop-opacity="0.4" />
-      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
-    </radialGradient>
-
-    <!-- 梯田金色与翠绿流线渐变 -->
-    <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#fde047" />
-      <stop offset="50%" stop-color="#f59e0b" />
-      <stop offset="100%" stop-color="#d97706" />
-    </linearGradient>
-
-    <linearGradient id="greenLine1" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#86efac" />
-      <stop offset="50%" stop-color="#22c55e" />
-      <stop offset="100%" stop-color="#15803d" />
-    </linearGradient>
-
-    <linearGradient id="greenLine2" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#34d399" />
-      <stop offset="50%" stop-color="#10b981" />
-      <stop offset="100%" stop-color="#064e3b" />
-    </linearGradient>
-
-    <!-- 顶部玻璃反光 -->
-    <linearGradient id="glossFix" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0" />
-    </linearGradient>
+    <!-- 柔和微投影 -->
+    <filter id="softLineShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0f172a" flood-opacity="0.08" />
+    </filter>
   </defs>
 
-  <!-- iOS / Android 黄金圆角应用图标底板 (Squircle) -->
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#lineBg)" />
+  <!-- 黄金圆角 App 图标外框 (浅色纯粹版) -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#paperBg)" stroke="#e2e8f0" stroke-width="2" />
 
-  <!-- 1. 晨曦朝阳 (简笔画意境太阳) -->
-  <circle cx="256" cy="140" r="80" fill="url(#sunGlow)" pointer-events="none" />
-  <circle cx="256" cy="140" r="46" fill="none" stroke="#fef08a" stroke-width="5" />
-  <circle cx="256" cy="140" r="28" fill="#facc15" opacity="0.3" />
+  <!-- 暖红旭日 (极简插画) -->
+  <circle cx="256" cy="140" r="46" fill="#f87171" opacity="0.9" />
 
-  <!-- 2. 远山梯田简笔起伏线条 -->
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <!-- 远山 1 -->
-    <path d="M 45 230 C 130 185 220 215 310 195 C 370 180 420 195 467 185" stroke="rgba(255, 255, 255, 0.22)" stroke-width="3" />
-    <!-- 远山 2 -->
-    <path d="M 45 265 C 145 225 240 255 350 230 C 400 220 440 235 467 220" stroke="rgba(255, 255, 255, 0.35)" stroke-width="3.5" />
+  <!-- 梯田极简纯手绘黑色钢笔线条 -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#softLineShadow)">
+    <!-- 远山 -->
+    <path d="M 60 230 C 140 190 230 215 320 195 C 380 180 420 195 452 185" stroke="#94a3b8" stroke-width="3.5" />
+    <path d="M 60 265 C 150 225 240 255 350 230 C 400 220 430 235 452 220" stroke="#64748b" stroke-width="4" />
 
-    <!-- 3. 核心梯田层叠麦浪等高线 (金黄梯田 + 翡翠水稻) -->
-    <!-- 第 1 层梯田 (金黄成熟麦浪阶梯) -->
-    <path d="M 40 305 C 130 260 230 300 340 268 C 390 252 430 265 472 255" stroke="url(#goldLine)" stroke-width="7" />
-    <!-- 第 2 层梯田 (青翠生机稻田) -->
-    <path d="M 40 350 C 145 300 255 348 370 310 C 410 298 440 310 472 298" stroke="url(#greenLine1)" stroke-width="7" />
-    <!-- 第 3 层梯田 (深绿沃土田埂) -->
-    <path d="M 40 395 C 140 345 260 395 365 358 C 410 342 445 355 472 345" stroke="url(#greenLine2)" stroke-width="7" />
-    <!-- 第 4 层梯田 (山脚山环水抱) -->
-    <path d="M 45 440 C 150 390 270 435 385 400 C 425 390 450 400 467 390" stroke="#047857" stroke-width="6.5" />
+    <!-- 梯田层叠主要墨线 -->
+    <path d="M 50 305 C 130 260 230 300 340 268 C 390 252 430 265 462 255" stroke="#d97706" stroke-width="6.5" />
+    <path d="M 50 350 C 145 300 255 348 370 310 C 410 298 440 310 462 298" stroke="#16a34a" stroke-width="6.5" />
+    <path d="M 50 395 C 140 345 260 395 365 358 C 410 342 445 355 462 345" stroke="#0d9488" stroke-width="6.5" />
+    <path d="M 55 440 C 150 390 270 435 385 400 C 425 390 450 400 457 390" stroke="#0f172a" stroke-width="6.5" />
 
-    <!-- 田埂透视分割虚线 -->
-    <path d="M 170 295 L 185 405" stroke="rgba(255, 255, 255, 0.3)" stroke-width="2.5" stroke-dasharray="5,6" />
-    <path d="M 315 280 L 330 380" stroke="rgba(255, 255, 255, 0.3)" stroke-width="2.5" stroke-dasharray="5,6" />
+    <!-- 田埂纵向分割虚线 -->
+    <path d="M 180 295 L 195 405" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="5,6" />
+    <path d="M 320 280 L 335 380" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="5,6" />
   </g>
 
-  <!-- 4. 智能测绘标记点 (田埂上的红宝石测绘点) -->
-  <circle cx="340" cy="268" r="16" fill="rgba(239, 68, 68, 0.3)" />
-  <circle cx="340" cy="268" r="8" fill="#ef4444" stroke="#ffffff" stroke-width="3" />
-  <circle cx="340" cy="268" r="2.5" fill="#ffffff" />
-
-  <!-- 顶部轻奢反光微光层 -->
-  <path d="M 16 128 C 16 66 66 16 128 16 L 384 16 C 446 16 496 66 496 128 L 496 200 C 340 180 170 180 16 220 Z" fill="url(#glossFix)" pointer-events="none" />
-  <rect x="18" y="18" width="476" height="476" rx="110" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-opacity="0.22" pointer-events="none" />
+  <!-- 红色测绘圆圈 -->
+  <circle cx="340" cy="268" r="8" fill="#ef4444" stroke="#ffffff" stroke-width="2.5" />
 </svg>
