@@ -1,142 +1,173 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <!-- 背景：深邃太空暗夜渐变 -->
-    <linearGradient id="spaceBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090d16" />
-      <stop offset="50%" stop-color="#0f172a" />
-      <stop offset="100%" stop-color="#030712" />
-    </linearGradient>
+    <!-- 背景圆角 Squircle 剪裁蒙版 -->
+    <clipPath id="appIconClip">
+      <rect x="0" y="0" width="512" height="512" rx="116" />
+    </clipPath>
 
-    <!-- 地球仪海洋球体 3D 渐变 (湛蓝深邃) -->
-    <radialGradient id="globeOcean" cx="40%" cy="35%" r="65%">
+    <!-- 巨大地球仪海洋 3D 渐变 (湛蓝深邃球体质感) -->
+    <radialGradient id="globeOceanFull" cx="42%" cy="36%" r="70%">
       <stop offset="0%" stop-color="#38bdf8" />
       <stop offset="30%" stop-color="#0284c7" />
-      <stop offset="70%" stop-color="#1e3a8a" />
-      <stop offset="100%" stop-color="#0f172a" />
+      <stop offset="68%" stop-color="#1e3a8a" />
+      <stop offset="92%" stop-color="#0c1e4a" />
+      <stop offset="100%" stop-color="#050d24" />
     </radialGradient>
 
-    <!-- 大气层边缘蓝绿辉光 -->
-    <radialGradient id="atmosphereGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="75%" stop-color="#38bdf8" stop-opacity="0" />
-      <stop offset="92%" stop-color="#38bdf8" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#34d399" stop-opacity="0.8" />
-    </radialGradient>
-
-    <!-- 陆地农田翡翠绿渐变 -->
-    <linearGradient id="landGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <!-- 中国大地主色系：鲜活翡翠绿与温润金绿 (神州沃土雄鸡) -->
+    <linearGradient id="chinaLandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#4ade80" />
-      <stop offset="50%" stop-color="#10b981" />
-      <stop offset="100%" stop-color="#047857" />
+      <stop offset="40%" stop-color="#22c55e" />
+      <stop offset="75%" stop-color="#16a34a" />
+      <stop offset="100%" stop-color="#0f766e" />
     </linearGradient>
 
-    <!-- 红宝石定位大头针渐变 -->
-    <linearGradient id="pinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+    <!-- 中原与内陆沃野金黄渐变叠加 (展现农田梯田麦浪) -->
+    <linearGradient id="wheatPlainsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#16a34a" />
+    </linearGradient>
+
+    <!-- 大地外边缘微光投影 -->
+    <filter id="chinaLandShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="2" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+
+    <!-- 小巧红宝石定位针专属投影 -->
+    <filter id="tinyPinShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.75" />
+    </filter>
+
+    <!-- 小巧定位针红宝石渐变 -->
+    <linearGradient id="pinRed" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#ff4d4f" />
       <stop offset="50%" stop-color="#ef4444" />
       <stop offset="100%" stop-color="#b91c1c" />
     </linearGradient>
 
-    <!-- 阴影滤镜 -->
-    <filter id="pinShadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.6" />
-    </filter>
+    <!-- 边缘大气层流光弧光 -->
+    <radialGradient id="atmosphereGlowFull" cx="50%" cy="50%" r="50%">
+      <stop offset="78%" stop-color="#38bdf8" stop-opacity="0" />
+      <stop offset="94%" stop-color="#38bdf8" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0.75" />
+    </radialGradient>
 
-    <filter id="globeShadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#0284c7" flood-opacity="0.25" />
-    </filter>
-
-    <!-- 玻璃流光反光 -->
+    <!-- 顶部球体水晶高光反射弧 -->
     <linearGradient id="glassGloss" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18" />
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0" />
     </linearGradient>
-
-    <!-- 剪裁蒙版：限制在地球仪球体内 -->
-    <clipPath id="globeClip">
-      <circle cx="256" cy="275" r="145" />
-    </clipPath>
   </defs>
 
-  <!-- iOS / Android 黄金圆角应用图标底板 (Squircle) -->
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#spaceBg)" />
+  <!-- 铺满全图并在 Squircle 圆角内剪裁 -->
+  <g clip-path="url(#appIconClip)">
+    <!-- 1. 铺满全屏的 3D 地球仪海洋底色 (无死角充满) -->
+    <rect x="0" y="0" width="512" height="512" fill="url(#globeOceanFull)" />
 
-  <!-- 背景微弱星光与测绘雷达环 (极简衬托) -->
-  <circle cx="256" cy="275" r="195" fill="none" stroke="rgba(56, 189, 248, 0.12)" stroke-width="1.5" stroke-dasharray="4,8" />
-  <circle cx="256" cy="275" r="168" fill="none" stroke="rgba(52, 211, 153, 0.15)" stroke-width="1.2" />
-
-  <!-- ==================== 核心主体：立体地球仪 ==================== -->
-  <g filter="url(#globeShadow)">
-    <!-- 地球仪海洋底色球体 -->
-    <circle cx="256" cy="275" r="145" fill="url(#globeOcean)" />
-
-    <!-- 陆地轮廓 (被球体剪裁，具有自然美感) -->
-    <g clip-path="url(#globeClip)">
-      <!-- 亚洲与中国大陆绿色版图群 -->
-      <path d="M 210 170 Q 240 160 270 175 Q 310 165 330 190 Q 360 210 350 240 Q 330 260 340 290 Q 310 320 280 300 Q 260 320 240 300 Q 220 310 200 280 Q 180 260 190 220 Q 185 190 210 170 Z" fill="url(#landGrad)" opacity="0.95" />
-      
-      <!-- 东南亚与沿海群岛岛屿 -->
-      <path d="M 320 310 Q 340 305 345 325 Q 330 340 315 330 Z" fill="url(#landGrad)" />
-      <path d="M 290 335 Q 310 330 320 345 Q 300 360 285 350 Z" fill="url(#landGrad)" />
-      <circle cx="348" cy="285" r="5" fill="#4ade80" />
-      <circle cx="358" cy="305" r="4.5" fill="#4ade80" />
-      
-      <!-- 欧亚西侧与澳洲侧翼陆地 -->
-      <path d="M 130 200 Q 165 190 180 220 Q 160 250 140 240 Z" fill="url(#landGrad)" opacity="0.9" />
-      <path d="M 330 360 Q 370 340 390 370 Q 370 410 330 395 Z" fill="url(#landGrad)" opacity="0.9" />
-
-      <!-- 经度弧线 (体现立体地球仪的网格感) -->
-      <ellipse cx="256" cy="275" rx="145" ry="145" fill="none" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1.2" />
-      <ellipse cx="256" cy="275" rx="100" ry="145" fill="none" stroke="rgba(255, 255, 255, 0.16)" stroke-width="1.2" />
-      <ellipse cx="256" cy="275" rx="50" ry="145" fill="none" stroke="rgba(255, 255, 255, 0.18)" stroke-width="1.2" />
-      <line x1="256" y1="130" x2="256" y2="420" stroke="rgba(255, 255, 255, 0.22)" stroke-width="1.5" stroke-dasharray="3,3" />
-
+    <!-- 2. 立体经纬度测绘网格线 (经纬分明，科技感拉满) -->
+    <g fill="none" stroke="rgba(255, 255, 255, 0.16)" stroke-width="1.6">
+      <ellipse cx="256" cy="256" rx="250" ry="250" />
+      <ellipse cx="256" cy="256" rx="175" ry="250" />
+      <ellipse cx="256" cy="256" rx="90" ry="250" />
+      <line x1="256" y1="0" x2="256" y2="512" stroke="rgba(255, 255, 255, 0.22)" stroke-dasharray="4,4" stroke-width="1.8" />
       <!-- 纬度弧线 -->
-      <ellipse cx="256" cy="275" rx="145" ry="40" fill="none" stroke="rgba(255, 255, 255, 0.18)" stroke-width="1.2" />
-      <ellipse cx="256" cy="215" rx="130" ry="32" fill="none" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1.0" />
-      <ellipse cx="256" cy="335" rx="130" ry="32" fill="none" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1.0" />
-
-      <!-- 球体右上高光立体球感 -->
-      <ellipse cx="220" cy="210" rx="90" ry="60" fill="url(#glassGloss)" opacity="0.5" transform="rotate(-25 220 210)" />
+      <ellipse cx="256" cy="256" rx="250" ry="60" />
+      <ellipse cx="256" cy="160" rx="230" ry="50" stroke="rgba(255, 255, 255, 0.13)" />
+      <ellipse cx="256" cy="352" rx="230" ry="50" stroke="rgba(255, 255, 255, 0.13)" />
     </g>
 
-    <!-- 地球仪大气层发光光晕 (覆盖在边缘) -->
-    <circle cx="256" cy="275" r="145" fill="url(#atmosphereGlow)" pointer-events="none" />
-    <circle cx="256" cy="275" r="145" fill="none" stroke="rgba(56, 189, 248, 0.55)" stroke-width="2.5" pointer-events="none" />
+    <!-- 3. 核心视觉主体：清晰大气的【中国地图神州雄鸡版图】(占据正中央核心舞台) -->
+    <g filter="url(#chinaLandShadow)">
+      <!-- 中国大陆主轮廓 (雄鸡昂首振翅：东北鸡头、新疆鸡尾、华中华南鸡腹丰满) -->
+      <path d="M 125 180 
+               C 135 155 160 145 190 140 
+               C 215 135 240 145 265 140 
+               C 285 135 305 110 330 95 
+               C 355 80 380 90 405 105 
+               C 425 120 435 150 420 175 
+               C 410 195 385 200 370 215 
+               C 385 230 400 250 395 275 
+               C 390 305 365 330 340 345 
+               C 315 360 280 370 250 375 
+               C 225 380 200 365 180 340 
+               C 160 325 140 305 135 280 
+               C 130 255 110 230 115 205 
+               Z" 
+            fill="url(#chinaLandGrad)" 
+            stroke="#ffffff" 
+            stroke-width="2.5" 
+            stroke-opacity="0.85" />
+
+      <!-- 中部黄淮平原、长江流域、江南沃野（金黄渐变麦田与水稻梯田） -->
+      <path d="M 230 220 
+               C 260 205 295 210 325 230 
+               C 345 245 350 270 340 295 
+               C 325 320 285 330 255 325 
+               C 230 320 220 290 225 260 
+               Z" 
+            fill="url(#wheatPlainsGrad)" 
+            opacity="0.55" />
+
+      <!-- 台湾岛 (神圣不可分割，清晰标注) -->
+      <path d="M 405 320 C 412 315 420 325 418 342 C 415 355 408 360 402 355 C 398 345 400 328 405 320 Z" 
+            fill="#4ade80" 
+            stroke="#ffffff" 
+            stroke-width="1.8" />
+
+      <!-- 海南岛 (清晰标注) -->
+      <path d="M 285 395 C 295 390 305 398 302 408 C 298 418 288 418 282 410 C 280 402 282 396 285 395 Z" 
+            fill="#4ade80" 
+            stroke="#ffffff" 
+            stroke-width="1.8" />
+
+      <!-- 南海诸岛与沿海群岛微型亮点 -->
+      <circle cx="340" cy="405" r="3" fill="#4ade80" />
+      <circle cx="355" cy="425" r="3" fill="#4ade80" />
+      <circle cx="330" cy="435" r="2.5" fill="#4ade80" />
+      <circle cx="345" cy="455" r="3" fill="#4ade80" />
+      <circle cx="390" cy="290" r="3" fill="#4ade80" />
+    </g>
+
+    <!-- 4. 周边邻国版图虚化半透衬托 (衬托中国的大国版图居中地位) -->
+    <path d="M 80 140 Q 110 110 90 70 L 40 90 Z" fill="#1e3a8a" opacity="0.3" />
+    <path d="M 440 200 Q 470 230 490 210 L 460 170 Z" fill="#1e3a8a" opacity="0.3" />
+
+    <!-- 5. 四周大气层青蓝微光与球体弧度流光 -->
+    <circle cx="256" cy="256" r="256" fill="url(#atmosphereGlowFull)" pointer-events="none" />
+    <ellipse cx="210" cy="140" rx="190" ry="90" fill="url(#glassGloss)" transform="rotate(-15 210 140)" pointer-events="none" />
+
+    <!-- ==================== 小巧精致的红宝石定位符 (小巧下钉，绝不挡住地图) ==================== -->
+    <g filter="url(#tinyPinShadow)">
+      <!-- 扎针点微弱定位雷达涟漪波纹 -->
+      <ellipse cx="280" cy="245" rx="14" ry="5" fill="rgba(239, 68, 68, 0.4)" />
+      <ellipse cx="280" cy="245" rx="6" ry="2.2" fill="rgba(255, 255, 255, 0.9)" />
+
+      <!-- 小巧精雕红宝石大头针 (尺寸紧凑小巧，高仅 48 像素) -->
+      <!-- 针尖精准落在中华良田沃土坐标 (280, 244) -->
+      <path d="M 280 196 
+               C 266 196 255 207 255 221 
+               C 255 235 275 242 279 244.5 
+               C 279.6 244.8 280.4 244.8 281 244.5 
+               C 285 242 305 235 305 221 
+               C 305 207 294 196 280 196 Z" 
+            fill="url(#pinRed)" 
+            stroke="#ffffff" 
+            stroke-width="2.4" />
+
+      <!-- 针头内部小巧测绘圆圈 -->
+      <circle cx="280" cy="219" r="8.5" fill="#ffffff" />
+      <circle cx="280" cy="219" r="5.5" fill="#991b1b" />
+      <circle cx="280" cy="219" r="2" fill="#ffffff" />
+
+      <!-- 微型测绘瞄准刻度丝 -->
+      <line x1="280" y1="208" x2="280" y2="212" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" />
+      <line x1="280" y1="226" x2="280" y2="230" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" />
+      <line x1="269" y1="219" x2="273" y2="219" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" />
+      <line x1="287" y1="219" x2="291" y2="219" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" />
+    </g>
+
+    <!-- 图标边缘纯白微光立体倒角 -->
+    <rect x="2" y="2" width="508" height="508" rx="114" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-opacity="0.3" pointer-events="none" />
   </g>
-
-  <!-- ==================== 小巧精致的红色定位符 (立在地球仪正上方) ==================== -->
-  <g filter="url(#pinShadow)">
-    <!-- 倒水滴大头针针尖落点发光波纹 -->
-    <ellipse cx="256" cy="205" rx="22" ry="7" fill="rgba(239, 68, 68, 0.35)" />
-    <ellipse cx="256" cy="205" rx="12" ry="4" fill="rgba(255, 255, 255, 0.75)" />
-
-    <!-- 小巧经典的红宝石定位大头针 (尺寸小巧适中，宽约64，高约82) -->
-    <!-- 针尖恰好插在地球仪的中国农田坐标上 (256, 204) -->
-    <path d="M 256 122 
-             C 233 122 216 139 216 162 
-             C 216 186 248 200 254.5 203.5 
-             C 255.4 204 256.6 204 257.5 203.5 
-             C 264 200 296 186 296 162 
-             C 296 139 279 122 256 122 Z" 
-          fill="url(#pinGrad)" 
-          stroke="#ffffff" 
-          stroke-width="3.5" />
-
-    <!-- 定位符内部精致同心圆刻度丝 -->
-    <circle cx="256" cy="160" r="15" fill="#ffffff" />
-    <circle cx="256" cy="160" r="10" fill="#991b1b" />
-    <circle cx="256" cy="160" r="3.5" fill="#ffffff" />
-
-    <!-- 十字准星标线 (象征经纬测绘) -->
-    <line x1="256" y1="141" x2="256" y2="147" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
-    <line x1="256" y1="173" x2="256" y2="179" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
-    <line x1="237" y1="160" x2="243" y2="160" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
-    <line x1="269" y1="160" x2="275" y2="160" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
-  </g>
-
-  <!-- 顶部轻奢反光微光层 -->
-  <path d="M 16 128 C 16 66 66 16 128 16 L 384 16 C 446 16 496 66 496 128 L 496 200 C 340 185 170 185 16 225 Z" fill="url(#glassGloss)" pointer-events="none" />
-
-  <!-- 细微白光倒角边框 -->
-  <rect x="18" y="18" width="476" height="476" rx="110" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-opacity="0.25" pointer-events="none" />
 </svg>
