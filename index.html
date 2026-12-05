@@ -976,10 +976,11 @@
       <!-- 存地块 (打点达到3个及以上时出现) -->
       <div class="pin-drop-btn" id="btnNextPlot" style="display: none;" onclick="saveCurrentPlotAndNext()">
         <div class="walk-icon-circle walk-save-icon">
+          <!-- 专属“田”字农田地块图标，区别于左侧保存导出软盘 -->
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-            <polyline points="17 21 17 13 7 13 7 21"></polyline>
-            <polyline points="7 3 7 8 15 8"></polyline>
+            <rect x="3.5" y="3.5" width="17" height="17" rx="3.5"></rect>
+            <line x1="3.5" y1="12" x2="20.5" y2="12"></line>
+            <line x1="12" y1="3.5" x2="12" y2="20.5"></line>
           </svg>
         </div>
         <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(245,158,11,0.85); color: #fbbf24;">存地块</span>
@@ -1022,10 +1023,11 @@
       <!-- 存地块 (走圈测完一块后出现) -->
       <div class="pin-drop-btn" id="btnNextPlotWalk" style="display: none;" onclick="saveCurrentPlotAndNext()">
         <div class="walk-icon-circle walk-save-icon">
+          <!-- 专属“田”字农田地块图标，区别于左侧保存导出软盘 -->
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-            <polyline points="17 21 17 13 7 13 7 21"></polyline>
-            <polyline points="7 3 7 8 15 8"></polyline>
+            <rect x="3.5" y="3.5" width="17" height="17" rx="3.5"></rect>
+            <line x1="3.5" y1="12" x2="20.5" y2="12"></line>
+            <line x1="12" y1="3.5" x2="12" y2="20.5"></line>
           </svg>
         </div>
         <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(245,158,11,0.85); color: #fbbf24;">存地块</span>
@@ -1830,6 +1832,52 @@
     let originalPointsBackup = [];
     let editHandlesGroup = null;
 
+    // 几何工具：判断三点转向 (Counter-Clockwise)
+    function ccw(A, B, C) {
+      return (C.lat - A.lat) * (B.lng - A.lng) > (B.lat - A.lat) * (C.lng - A.lng);
+    }
+
+    // 几何工具：判断两线段 AB 与 CD 是否相交 (交叉)
+    function segmentsIntersect(A, B, C, D) {
+      return (ccw(A, C, D) !== ccw(B, C, D)) && (ccw(A, B, C) !== ccw(A, B, D));
+    }
+
+    // 智能多边形自交叉消除算法 (利用 2-opt 逆序对消消除对角打乱/沙漏蝴蝶结形状，自动理顺为外围多边形)
+    function untanglePolygon(pts) {
+      if (!pts || pts.length < 4) return { points: pts, untangled: false };
+      let changed = false;
+      let newPts = pts.map(p => ({ lat: p.lat, lng: p.lng }));
+      const maxIterations = 10;
+      let iter = 0;
+
+      while (iter < maxIterations) {
+        let crossed = false;
+        const n = newPts.length;
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 2; j < n; j++) {
+            // 忽略首尾相连相邻的边
+            if (i === 0 && j === n - 1) continue;
+            const p1 = newPts[i];
+            const p2 = newPts[(i + 1) % n];
+            const p3 = newPts[j];
+            const p4 = newPts[(j + 1) % n];
+            if (segmentsIntersect(p1, p2, p3, p4)) {
+              // 2-opt 反转 i+1 到 j 之间的顶点顺序，消除交叉
+              const sub = newPts.slice(i + 1, j + 1).reverse();
+              newPts.splice(i + 1, sub.length, ...sub);
+              crossed = true;
+              changed = true;
+              break;
+            }
+          }
+          if (crossed) break;
+        }
+        if (!crossed) break;
+        iter++;
+      }
+      return { points: newPts, untangled: changed };
+    }
+
     // 重新渲染当前绘制中地块的可拖拽拐角标记
     function reRenderCurrentMarkers() {
       markersLayer.clearLayers();
@@ -1854,6 +1902,16 @@
           refreshPolygon();
         });
         marker.on('dragend', () => {
+          if (points.length >= 4) {
+            const res = untanglePolygon(points);
+            if (res.untangled) {
+              points = res.points;
+              reRenderCurrentMarkers();
+              refreshPolygon();
+              showToast('✨ 拖动后已自动理顺消除交叉！');
+              return;
+            }
+          }
           showToast(`已微调第 ${idx + 1} 个拐角点位置`);
         });
         markersLayer.addLayer(marker);
@@ -1864,6 +1922,17 @@
     function addPoint(lat, lng, showPointToast = true) {
       if (editingPlot) return; // 微调修改地块期间严禁添加点
       points.push({ lat, lng });
+
+      // 智能消除交叉连线：当打点达到 4 个及以上时，检测是否由于打点顺序打乱（如1,2,4,3对角线）产生自相交，自动理顺为外围多边形
+      if (currentMode === 'map' && points.length >= 4) {
+        const res = untanglePolygon(points);
+        if (res.untangled) {
+          points = res.points;
+          showToast('✨ 检测到角点交叉，已自动理顺田块边框！');
+          showPointToast = false;
+        }
+      }
+
       reRenderCurrentMarkers();
       refreshPolygon();
 
@@ -1927,6 +1996,14 @@
       if (points.length < 3) {
         showToast('当前地块至少需要标记 3 个角构成封闭区域');
         return;
+      }
+
+      // 若存在交叉线，保存前自动理顺
+      if (points.length >= 4) {
+        const res = untanglePolygon(points);
+        if (res.untangled) {
+          points = res.points;
+        }
       }
 
       const sqM = calculatePolygonArea(points);
@@ -2078,6 +2155,20 @@
 
           // 实时更新顶部总看板读数
           updateReadings(0, 0);
+        });
+
+        handle.on('dragend', () => {
+          if (editingPlot && editingPlot.points.length >= 4) {
+            const res = untanglePolygon(editingPlot.points);
+            if (res.untangled) {
+              editingPlot.points = res.points;
+              editingPlot.polygonLayer.setLatLngs(editingPlot.points.map(p => [p.lat, p.lng]));
+              renderEditHandles();
+              showToast('✨ 拖动后已自动理顺消除交叉！');
+              return;
+            }
+          }
+          showToast(`已微调第 ${idx + 1} 个拐角点位置`);
         });
 
         editHandlesGroup.addLayer(handle);
@@ -2283,7 +2374,7 @@
       document.getElementById('btnWalkCancel').style.display = 'none';
       document.getElementById('btnNextPlotWalk').style.display = 'flex';
       refreshPolygon(true);
-      showToast('🎉 测量完成！可点击【存为地块·测下一块】继续连测');
+      showToast('🎉 测量完成！可点击【存地块】保存入库');
     }
 
     // 重新计算并画多边形
