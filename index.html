@@ -1881,8 +1881,19 @@
     // 重新渲染当前绘制中地块的可拖拽拐角标记
     function reRenderCurrentMarkers() {
       markersLayer.clearLayers();
-      // 走圈模式下：纯净无圈，只画轨迹线，不显示大量密密麻麻的小圆圈（只显示实时当前脚下位置点）
+      // 走圈模式下：纯净无密密麻麻的小圆点，只在最初起点插一个小红旗【🚩 起点】，方便绕田一圈后回到原点
       if (currentMode === 'walk') {
+        if (points.length > 0) {
+          const startPt = points[0];
+          const startIcon = L.divIcon({
+            className: 'walk-start-flag',
+            html: `<div style="background:#10b981; color:#fff; font-size:11px; font-weight:700; padding:2px 7px; border-radius:10px; border:1.5px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.5); white-space:nowrap;">🚩 起点</div>`,
+            iconSize: [48, 20],
+            iconAnchor: [24, 22]
+          });
+          const startMarker = L.marker([startPt.lat, startPt.lng], { icon: startIcon });
+          markersLayer.addLayer(startMarker);
+        }
         return;
       }
       const activeColor = PLOT_COLORS[completedPlots.length % PLOT_COLORS.length];
@@ -2327,6 +2338,7 @@
       document.getElementById('btnNextPlotWalk').style.display = 'none';
       // 走圈开始时锁定视野居中到脚下
       if (userMarker) map.setView(userMarker.getLatLng(), 18);
+      updateReadings(0, 0);
       showToast('走圈测量开始！请沿田埂正常步行');
     }
 
@@ -2374,10 +2386,10 @@
       document.getElementById('btnWalkCancel').style.display = 'none';
       document.getElementById('btnNextPlotWalk').style.display = 'flex';
       refreshPolygon(true);
-      showToast('🎉 测量完成！可点击【存地块】保存入库');
+      showToast('🎉 测量完成！已封闭计算面积，可点【存地块】保存入库');
     }
 
-    // 重新计算并画多边形
+    // 重新计算并画多边形 (走圈进行中仅画单条真实行进折线，点【完成】时才闭合多边形形成面积)
     function refreshPolygon(closed = true) {
       document.getElementById('pointCount').innerText = points.length;
 
@@ -2395,6 +2407,22 @@
       const latlngs = points.map(p => [p.lat, p.lng]);
       const activeColor = PLOT_COLORS[completedPlots.length % PLOT_COLORS.length];
 
+      // 🚶 走圈模式进行中：只画单条脚下实际行走的轨迹折线，绝不连回起点形成第二根多余的线，也绝不提前填充半透明面积颜色
+      if (isWalking) {
+        polygonLayer = L.polyline(latlngs, {
+          color: activeColor,
+          weight: 4,
+          opacity: 0.95,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(map);
+
+        const walkedDistance = calculatePerimeter(points, false);
+        updateReadings(0, walkedDistance);
+        return;
+      }
+
+      // 非走圈状态 (包括走圈点击【完成】后、或地图打点模式下点满3个点)
       if (points.length >= 3) {
         polygonLayer = L.polygon(latlngs, {
           color: activeColor,
@@ -2432,22 +2460,38 @@
       });
 
       const totalMu = totalSqm / SQM_PER_MU;
-      document.getElementById('areaMu').innerText = totalMu.toFixed(2);
-      document.getElementById('areaSqm').innerText = totalSqm.toFixed(1);
-      document.getElementById('perimeter').innerText = totalPerimeter.toFixed(1);
-
-      const totalCount = completedPlots.length + (points.length >= 3 ? 1 : 0);
-      document.getElementById('plotTotalBadge').innerText = totalCount;
-
       const wholeMu = Math.floor(totalMu);
       const remainder1 = (totalMu - wholeMu) * 10;
       const fen = Math.floor(remainder1);
       const li = Math.round((remainder1 - fen) * 10);
 
-      if (completedPlots.length > 0) {
-        document.getElementById('areaDetail').innerText = `已连测 ${completedPlots.length} 块地 · 合计约 ${wholeMu}亩${fen}分${li}厘`;
+      // 如果当前正在走圈中，尚未点【完成】，面积未闭合，看板提示走圈中状态，周长展示当前已走米数
+      if (isWalking) {
+        document.getElementById('areaMu').innerText = totalMu > 0 ? totalMu.toFixed(2) : '--';
+        document.getElementById('areaSqm').innerText = totalSqm > 0 ? totalSqm.toFixed(1) : '--';
+        document.getElementById('perimeter').innerText = totalPerimeter.toFixed(1);
+
+        const totalCount = completedPlots.length;
+        document.getElementById('plotTotalBadge').innerText = totalCount > 0 ? `${totalCount}块已存` : '走圈中';
+
+        if (completedPlots.length > 0) {
+          document.getElementById('areaDetail').innerText = `已存 ${completedPlots.length} 块 (${totalMu.toFixed(2)}亩) · 当前地块走圈中...`;
+        } else {
+          document.getElementById('areaDetail').innerText = `👣 走圈测田中 · 绕田走完点【完成】即闭合算面积`;
+        }
       } else {
-        document.getElementById('areaDetail').innerText = `约 ${wholeMu} 亩 ${fen} 分 ${li} 厘`;
+        document.getElementById('areaMu').innerText = totalMu.toFixed(2);
+        document.getElementById('areaSqm').innerText = totalSqm.toFixed(1);
+        document.getElementById('perimeter').innerText = totalPerimeter.toFixed(1);
+
+        const totalCount = completedPlots.length + (points.length >= 3 ? 1 : 0);
+        document.getElementById('plotTotalBadge').innerText = totalCount;
+
+        if (completedPlots.length > 0) {
+          document.getElementById('areaDetail').innerText = `已连测 ${completedPlots.length} 块地 · 合计约 ${wholeMu}亩${fen}分${li}厘`;
+        } else {
+          document.getElementById('areaDetail').innerText = `约 ${wholeMu} 亩 ${fen} 分 ${li} 厘`;
+        }
       }
 
       updateSaveBtnState();
