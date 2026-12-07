@@ -1035,14 +1035,24 @@
     </div>
 
     <!-- 地块修改/微调模式按钮组 (图标+精简文字，轻巧不挡视野) -->
-    <div class="action-row action-row-center" id="editPlotControls" style="display: none; gap: 28px;">
+    <div class="action-row action-row-center" id="editPlotControls" style="display: none; gap: 24px;">
       <div class="pin-drop-btn" onclick="finishEditingPlot()">
         <div class="edit-icon-circle edit-save-icon">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
         </div>
-        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(16,185,129,0.85);">完成</span>
+        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(16,185,129,0.85); color: #34d399;">完成</span>
+      </div>
+
+      <!-- 智能提炼田角按钮 (走圈测出的多点地块，一键过滤直道冗余点，提炼4~6个核心田角) -->
+      <div class="pin-drop-btn" id="btnSimplifyPlot" onclick="simplifyCurrentEditingPlot()">
+        <div class="edit-icon-circle" style="background: rgba(245, 158, 11, 0.22); border: 1.8px solid rgba(251, 191, 36, 0.85); box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+        </div>
+        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(245,158,11,0.85); color: #fbbf24;">提炼田角</span>
       </div>
 
       <div class="pin-drop-btn" onclick="cancelEditingPlot()">
@@ -1052,7 +1062,7 @@
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
           </svg>
         </div>
-        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(148,163,184,0.85);">退出</span>
+        <span class="pin-drop-label" style="text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(148,163,184,0.85); color: #cbd5e1;">退出</span>
       </div>
     </div>
   </div>
@@ -2219,8 +2229,137 @@
           showToast(`已微调第 ${idx + 1} 个拐角点位置`);
         });
 
+        // 轻点某个角点支持一键删除该点（两端自动拉直）
+        handle.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          if (!editingPlot) return;
+          if (editingPlot.points.length <= 3) {
+            showToast('地块至少需要保留 3 个角构成封闭区域，无法再删除');
+            return;
+          }
+          if (confirm(`是否删除第 ${idx + 1} 个拐角点？\n\n删除后两端将自动拉直为直线田埂。`)) {
+            editingPlot.points.splice(idx, 1);
+            editingPlot.polygonLayer.setLatLngs(editingPlot.points.map(p => [p.lat, p.lng]));
+            const sqM = calculatePolygonArea(editingPlot.points);
+            editingPlot.areaSqM = sqM;
+            editingPlot.areaMu = sqM / SQM_PER_MU;
+            editingPlot.perimeter = calculatePerimeter(editingPlot.points, true);
+            let sumLat = 0, sumLng = 0;
+            editingPlot.points.forEach(p => { sumLat += p.lat; sumLng += p.lng; });
+            const cLat = sumLat / editingPlot.points.length;
+            const cLng = sumLng / editingPlot.points.length;
+            editingPlot.labelMarker.setLatLng([cLat, cLng]);
+            editingPlot.labelMarker.setIcon(L.divIcon({
+              className: 'plot-marker-label',
+              html: `<div>${editingPlot.name}</div><div style="font-size:10px; color:#34d399;">${editingPlot.areaMu.toFixed(2)}亩</div>`,
+              iconSize: [70, 30],
+              iconAnchor: [35, 15]
+            }));
+            updateReadings(0, 0);
+            renderEditHandles();
+            showToast(`已删除该点，两端自动拉直！当前 ${editingPlot.areaMu.toFixed(2)} 亩`);
+          }
+        });
+
         editHandlesGroup.addLayer(handle);
       });
+    }
+
+    // 点到线段距离 (米)
+    function getPerpendicularDistMeters(pt, lineStart, lineEnd) {
+      const dx = lineEnd.lng - lineStart.lng;
+      const dy = lineEnd.lat - lineStart.lat;
+      if (dx === 0 && dy === 0) {
+        return getDistance(pt.lat, pt.lng, lineStart.lat, lineStart.lng);
+      }
+      const mLat = 111139.0;
+      const mLng = 111139.0 * Math.cos(pt.lat * Math.PI / 180.0);
+      const px = (pt.lng - lineStart.lng) * mLng;
+      const py = (pt.lat - lineStart.lat) * mLat;
+      const lx = dx * mLng;
+      const ly = dy * mLat;
+      const num = Math.abs(ly * px - lx * py);
+      const den = Math.hypot(lx, ly);
+      return den === 0 ? 0 : (num / den);
+    }
+
+    function rdpChain(pts, epsilon) {
+      if (pts.length <= 2) return pts;
+      let dmax = 0;
+      let index = 0;
+      const start = pts[0];
+      const end = pts[pts.length - 1];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const d = getPerpendicularDistMeters(pts[i], start, end);
+        if (d > dmax) {
+          index = i;
+          dmax = d;
+        }
+      }
+      if (dmax > epsilon) {
+        const rec1 = rdpChain(pts.slice(0, index + 1), epsilon);
+        const rec2 = rdpChain(pts.slice(index), epsilon);
+        return rec1.slice(0, -1).concat(rec2);
+      } else {
+        return [start, end];
+      }
+    }
+
+    // 提炼核心角点 (道格拉斯-普克多边形抽稀简化算法)
+    function simplifyPolygonPoints(pts, epsilon = 2.2) {
+      if (!pts || pts.length <= 4) return pts;
+      let maxD = 0;
+      let farIdx = Math.floor(pts.length / 2);
+      for (let i = 1; i < pts.length; i++) {
+        const d = getDistance(pts[0].lat, pts[0].lng, pts[i].lat, pts[i].lng);
+        if (d > maxD) {
+          maxD = d;
+          farIdx = i;
+        }
+      }
+      const chain1 = rdpChain(pts.slice(0, farIdx + 1), epsilon);
+      const chain2 = rdpChain(pts.slice(farIdx).concat([pts[0]]), epsilon);
+      const simplified = chain1.slice(0, -1).concat(chain2.slice(0, -1));
+      return simplified.length >= 3 ? simplified : pts;
+    }
+
+    // 智能提炼当前微调地块的田角 (过滤直线段多余点，保留核心4~6个拐角)
+    function simplifyCurrentEditingPlot() {
+      if (!editingPlot) return;
+      const originalCount = editingPlot.points.length;
+      if (originalCount <= 4) {
+        showToast(`当前地块仅有 ${originalCount} 个角点，已是最精简状态`);
+        return;
+      }
+
+      const simplified = simplifyPolygonPoints(editingPlot.points, 2.2);
+      if (simplified.length >= originalCount) {
+        showToast('各角点转角均较明显，已是最佳拐角');
+        return;
+      }
+
+      editingPlot.points = simplified;
+      editingPlot.polygonLayer.setLatLngs(editingPlot.points.map(p => [p.lat, p.lng]));
+      const sqM = calculatePolygonArea(editingPlot.points);
+      editingPlot.areaSqM = sqM;
+      editingPlot.areaMu = sqM / SQM_PER_MU;
+      editingPlot.perimeter = calculatePerimeter(editingPlot.points, true);
+
+      let sumLat = 0, sumLng = 0;
+      editingPlot.points.forEach(p => { sumLat += p.lat; sumLng += p.lng; });
+      const cLat = sumLat / editingPlot.points.length;
+      const cLng = sumLng / editingPlot.points.length;
+      editingPlot.labelMarker.setLatLng([cLat, cLng]);
+      editingPlot.labelMarker.setIcon(L.divIcon({
+        className: 'plot-marker-label',
+        html: `<div>${editingPlot.name}</div><div style="font-size:10px; color:#34d399;">${editingPlot.areaMu.toFixed(2)}亩</div>`,
+        iconSize: [70, 30],
+        iconAnchor: [35, 15]
+      }));
+
+      updateReadings(0, 0);
+      renderEditHandles();
+      showToast(`✨ 成功将 ${originalCount} 个点提炼为 ${simplified.length} 个核心田角！直接拖动即可`);
     }
 
     // 完成修改并保存
@@ -2278,6 +2417,40 @@
       originalPointsBackup = [];
     }
 
+    // 针对走圈严重失真或需要重测的地块，一键重新走圈测量
+    function reWalkPlot(id) {
+      const plot = completedPlots.find(p => p.id === id);
+      if (!plot) return;
+
+      if (!confirm(`确定重新走圈测量【${plot.name}】(${plot.areaMu.toFixed(2)}亩) 吗？\n\n（旧轨迹将被移除，您将切换到走圈模式重新沿田埂步行）`)) {
+        return;
+      }
+
+      togglePlotsModal();
+
+      // 移除原地块图层
+      plotsLayerGroup.removeLayer(plot.polygonLayer);
+      plotsLayerGroup.removeLayer(plot.labelMarker);
+      completedPlots = completedPlots.filter(p => p.id !== id);
+      persistPlotsToStorage();
+
+      // 切换到走圈模式并准备重走
+      switchMode('walk');
+      points = [];
+      markersLayer.clearLayers();
+      if (polygonLayer) {
+        map.removeLayer(polygonLayer);
+        polygonLayer = null;
+      }
+      updateReadings(0, 0);
+
+      if (userMarker) {
+        map.setView(userMarker.getLatLng(), 18);
+      }
+
+      showToast(`已为您清空旧轨迹！请站在田埂起点点击【开始】重新走圈`);
+    }
+
     // 删除已保存的某个地块
     function deleteCompletedPlot(id) {
       if (editingPlot && editingPlot.id === id) {
@@ -2329,10 +2502,13 @@
               </div>
             </div>
             <div style="display:flex; gap:6px;">
-              <button onclick="togglePlotsModal(); startEditingPlot(${plot.id});" style="background:#2563eb; color:#fff; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">
-                ✏️ 微调点位
+              <button onclick="togglePlotsModal(); startEditingPlot(${plot.id});" style="background:#2563eb; color:#fff; border:none; padding:6px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">
+                ✏️ 微调
               </button>
-              <button onclick="deleteCompletedPlot(${plot.id})" style="background:#ef4444; color:#fff; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">
+              <button onclick="reWalkPlot(${plot.id});" style="background:#059669; color:#fff; border:none; padding:6px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">
+                👣 重走
+              </button>
+              <button onclick="deleteCompletedPlot(${plot.id})" style="background:#ef4444; color:#fff; border:none; padding:6px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">
                 删除
               </button>
             </div>
