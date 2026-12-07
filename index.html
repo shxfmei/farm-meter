@@ -1756,7 +1756,7 @@
       if (isWalking) {
         // 1. 过滤严重低精度点 (建筑群遮挡或反射常导致精度劣化到20米以上，若不拦截极易瞬间漂移到几十米外的楼顶)
         if (acc <= 18) {
-          const now = Date.now();
+          const now = (pos && pos.timestamp) ? pos.timestamp : Date.now();
           const lastPt = points[points.length - 1];
 
           if (!lastPt) {
