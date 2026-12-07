@@ -1206,6 +1206,11 @@
     let markersLayer = null;
     let userMarker = null;
 
+    // 走圈模式防漂移与轨迹平滑变量
+    let lastWalkTimestamp = 0;
+    let smoothedLat = null;
+    let smoothedLng = null;
+
     function showToast(msg) {
       const toast = document.getElementById('toast');
       toast.innerText = msg;
@@ -1747,14 +1752,42 @@
         userMarker.setLatLng([lat, lng]);
       }
 
-      // 如果走圈测量中，自动加点并跟随视角
+      // 如果走圈测量中，自动加点并跟随视角 (引入多重防漂移与速度合理性过滤)
       if (isWalking) {
-        if (acc <= 25) { // 剔除严重漂移点
+        // 1. 过滤严重低精度点 (建筑群遮挡或反射常导致精度劣化到20米以上，若不拦截极易瞬间漂移到几十米外的楼顶)
+        if (acc <= 18) {
+          const now = Date.now();
           const lastPt = points[points.length - 1];
-          if (!lastPt || getDistance(lastPt.lat, lastPt.lng, lat, lng) >= 2.0) {
+
+          if (!lastPt) {
+            // 记录起点
+            smoothedLat = lat;
+            smoothedLng = lng;
+            lastWalkTimestamp = now;
             addPoint(lat, lng, false);
-            // 自动随人平滑移动地图视野
             map.panTo([lat, lng], { animate: true, duration: 0.5 });
+          } else {
+            const rawDist = getDistance(lastPt.lat, lastPt.lng, lat, lng);
+            const dt = (now - lastWalkTimestamp) / 1000; // 时间差 (秒)
+
+            // 2. 步行速度合理性校验 (正常步行速度约1~1.5m/s，若速度>3.6m/s约13km/h，判定为GPS卫星多径漂移跳跃，坚决丢弃)
+            const speed = dt > 0 ? (rawDist / dt) : 0;
+            const isSpeedReasonable = dt <= 0 || speed <= 3.6;
+
+            // 3. 步进距离阈值 (至少移动2.5米且速度合理，防止原地微抖动或站立转弯时记录杂乱脏点)
+            if (rawDist >= 2.5 && isSpeedReasonable) {
+              // 4. 坐标轻量平滑滤波 (80%当前新值 + 20%历史值，削减折线多余尖刺毛刺)
+              if (smoothedLat !== null && smoothedLng !== null) {
+                smoothedLat = smoothedLat * 0.2 + lat * 0.8;
+                smoothedLng = smoothedLng * 0.2 + lng * 0.8;
+              } else {
+                smoothedLat = lat;
+                smoothedLng = lng;
+              }
+              lastWalkTimestamp = now;
+              addPoint(smoothedLat, smoothedLng, false);
+              map.panTo([smoothedLat, smoothedLng], { animate: true, duration: 0.5 });
+            }
           }
         }
       }
@@ -1843,8 +1876,9 @@
     }
 
     // 智能多边形自交叉消除算法 (利用 2-opt 逆序对消消除对角打乱/沙漏蝴蝶结形状，自动理顺为外围多边形)
+    // 严格限制：仅在【手动地图打点】且点数在 4~8 个之间时启用；绝对不可用于走圈模式，否则会翻转真实步行路径
     function untanglePolygon(pts) {
-      if (!pts || pts.length < 4) return { points: pts, untangled: false };
+      if (!pts || pts.length < 4 || pts.length > 8) return { points: pts, untangled: false };
       let changed = false;
       let newPts = pts.map(p => ({ lat: p.lat, lng: p.lng }));
       const maxIterations = 10;
@@ -1881,17 +1915,17 @@
     // 重新渲染当前绘制中地块的可拖拽拐角标记
     function reRenderCurrentMarkers() {
       markersLayer.clearLayers();
-      // 走圈模式下：纯净无密密麻麻的小圆点，只在最初起点插一个小红旗【🚩 起点】，方便绕田一圈后回到原点
+      // 走圈模式下：纯净无密密麻麻的小圆点，只在最初起点插一个极小纯红圆标（无任何文字，避免遮盖起点的线）
       if (currentMode === 'walk') {
         if (points.length > 0) {
           const startPt = points[0];
           const startIcon = L.divIcon({
-            className: 'walk-start-flag',
-            html: `<div style="background:#10b981; color:#fff; font-size:11px; font-weight:700; padding:2px 7px; border-radius:10px; border:1.5px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.5); white-space:nowrap;">🚩 起点</div>`,
-            iconSize: [48, 20],
-            iconAnchor: [24, 22]
+            className: 'walk-start-mini-dot',
+            html: `<div style="width: 10px; height: 10px; background: #ef4444; border: 2px solid #ffffff; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,0.65);"></div>`,
+            iconSize: [10, 10],
+            iconAnchor: [5, 5]
           });
-          const startMarker = L.marker([startPt.lat, startPt.lng], { icon: startIcon });
+          const startMarker = L.marker([startPt.lat, startPt.lng], { icon: startIcon, interactive: false });
           markersLayer.addLayer(startMarker);
         }
         return;
@@ -1913,7 +1947,7 @@
           refreshPolygon();
         });
         marker.on('dragend', () => {
-          if (points.length >= 4) {
+          if (currentMode === 'map' && points.length >= 4 && points.length <= 8) {
             const res = untanglePolygon(points);
             if (res.untangled) {
               points = res.points;
@@ -1934,8 +1968,8 @@
       if (editingPlot) return; // 微调修改地块期间严禁添加点
       points.push({ lat, lng });
 
-      // 智能消除交叉连线：当打点达到 4 个及以上时，检测是否由于打点顺序打乱（如1,2,4,3对角线）产生自相交，自动理顺为外围多边形
-      if (currentMode === 'map' && points.length >= 4) {
+      // 智能消除交叉连线：仅在【地图打点模式】且角点数在 4~8 个之间时生效（针对 1,2,4,3 顺序打乱；走圈严禁调用）
+      if (currentMode === 'map' && points.length >= 4 && points.length <= 8) {
         const res = untanglePolygon(points);
         if (res.untangled) {
           points = res.points;
@@ -1980,6 +2014,9 @@
         }
         if (isWalking) {
           isWalking = false;
+          lastWalkTimestamp = 0;
+          smoothedLat = null;
+          smoothedLng = null;
           document.getElementById('btnWalkStart').style.display = 'flex';
           document.getElementById('btnWalkStop').style.display = 'none';
           document.getElementById('btnWalkCancel').style.display = 'none';
@@ -2009,8 +2046,8 @@
         return;
       }
 
-      // 若存在交叉线，保存前自动理顺
-      if (points.length >= 4) {
+      // 若存在交叉线，仅在【地图打点模式】且角点数在 4~8 个之间时保存前自动理顺；走圈物理行走轨迹严禁反转乱改！
+      if (currentMode === 'map' && points.length >= 4 && points.length <= 8) {
         const res = untanglePolygon(points);
         if (res.untangled) {
           points = res.points;
@@ -2169,7 +2206,7 @@
         });
 
         handle.on('dragend', () => {
-          if (editingPlot && editingPlot.points.length >= 4) {
+          if (editingPlot && editingPlot.points.length >= 4 && editingPlot.points.length <= 8) {
             const res = untanglePolygon(editingPlot.points);
             if (res.untangled) {
               editingPlot.points = res.points;
@@ -2332,6 +2369,9 @@
         updateReadings(0, 0);
       }
       isWalking = true;
+      lastWalkTimestamp = 0;
+      smoothedLat = null;
+      smoothedLng = null;
       document.getElementById('btnWalkStart').style.display = 'none';
       document.getElementById('btnWalkStop').style.display = 'flex';
       document.getElementById('btnWalkCancel').style.display = 'flex';
@@ -2345,6 +2385,9 @@
     // 取消本次走圈 (安全撤销，重回未开始状态)
     function cancelWalking() {
       isWalking = false;
+      lastWalkTimestamp = 0;
+      smoothedLat = null;
+      smoothedLng = null;
       points = [];
       markersLayer.clearLayers();
       if (polygonLayer) {
